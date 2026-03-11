@@ -144,6 +144,13 @@ class HistoricalIpoDetailScreen extends StatelessWidget {
                   _InfoItem('Toplam Lot', _formatNumber(ipo.toplamLot), Icons.bar_chart_rounded),
                   _InfoItem('İşlem Tarihi', _formatDate(ipo.islemTarihi), Icons.calendar_month_rounded),
                 ]),
+                if (ipo.bireyselLot > 0) ...[
+                  const SizedBox(height: 10),
+                  _buildInfoGrid([
+                    _InfoItem('Bireysel Lot', '${ipo.bireyselLot.toInt()} Lot', Icons.person_rounded),
+                    _InfoItem('Bireysel Oran', '%${ipo.bireyselYuzde}', Icons.pie_chart_rounded),
+                  ]),
+                ],
                 const SizedBox(height: 16),
 
                 // ── Performans ──

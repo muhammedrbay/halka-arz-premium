@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'ipo_service.dart';
 
 // ─── Model ───────────────────────────────────────────────────────────────────
 
@@ -13,6 +14,8 @@ class HistoricalIpo {
   final double arzFiyati;
   final String kisiBasiLot; // Artık String (örn: "50 Lot")
   final int toplamLot;
+  final double bireyselLot;
+  final int bireyselYuzde;
   final DateTime islemTarihi;
   final bool katilimEndeksi;
   final String? sektor;
@@ -34,6 +37,8 @@ class HistoricalIpo {
     required this.arzFiyati,
     required this.kisiBasiLot,
     required this.toplamLot,
+    this.bireyselLot = 0.0,
+    this.bireyselYuzde = 0,
     required this.islemTarihi,
     this.katilimEndeksi = false,
     this.sektor,
@@ -185,15 +190,34 @@ class HistoricalIpo {
     return DateTime.now();
   }
 
+  static const _ayMap = {
+    'ocak': 1, 'şubat': 2, 'mart': 3, 'nisan': 4,
+    'mayıs': 5, 'haziran': 6, 'temmuz': 7, 'ağustos': 8,
+    'eylül': 9, 'ekim': 10, 'kasım': 11, 'aralık': 12,
+  };
+
   static DateTime? _parseTarihNullable(String s) {
     if (s.isEmpty) return null;
     final iso = DateTime.tryParse(s);
     if (iso != null) return iso;
     try {
-      final part = s.split(' ').first.trim();
-      final parts = part.split('.');
-      if (parts.length == 3) {
-        return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+      if (s.contains('.')) {
+        final part = s.split(' - ').last.trim().split(' ').first.trim();
+        final parts = part.split('.');
+        if (parts.length == 3) {
+          return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+        }
+      }
+      final tokens = s.replaceAll(RegExp(r'\(.*?\)'), '').trim().split(RegExp(r'\s+'));
+      if (tokens.length >= 3) {
+        final yil = int.tryParse(tokens.last);
+        final ayStr = tokens[tokens.length - 2].toLowerCase();
+        final ay = _ayMap[ayStr];
+        if (yil != null && ay != null) {
+          final gunler = tokens[0].split('-').map((g) => int.tryParse(g) ?? 0).toList();
+          final sonGun = gunler.reduce((a, b) => a > b ? a : b);
+          if (sonGun > 0) return DateTime(yil, ay, sonGun);
+        }
       }
     } catch (_) {}
     return null;
@@ -206,6 +230,8 @@ class HistoricalIpo {
       arzFiyati: (j['arz_fiyati'] ?? 0).toDouble(),
       kisiBasiLot: (j['kisi_basi_lot'] ?? '').toString(),
       toplamLot: _safeInt(j['toplam_lot']),
+      bireyselLot: (j['bireysel_lot'] ?? 0).toDouble(),
+      bireyselYuzde: _safeInt(j['bireysel_yuzde']),
       islemTarihi: _resolveIslemTarihi(j),
       katilimEndeksi: j['katilim_endeksine_uygun'] ?? j['katilim'] ?? false,
       sektor: j['sektor'] as String?,
@@ -233,6 +259,8 @@ class HistoricalIpo {
     'arz_fiyati': arzFiyati,
     'kisi_basi_lot': kisiBasiLot,
     'toplam_lot': toplamLot,
+    'bireysel_lot': bireyselLot,
+    'bireysel_yuzde': bireyselYuzde,
     'borsada_islem_tarihi': islemTarihi.toIso8601String(),
     'bist_ilk_islem_tarihi': islemTarihi.toIso8601String(),
     'katilim_endeksine_uygun': katilimEndeksi,
@@ -318,18 +346,57 @@ class HistoricalIpoService {
   static Future<List<HistoricalIpo>?> _fetchFromFirestore() async {
     try {
       debugPrint('[Firestore] islem belgeler çekiliyor...');
-      final snapshot = await FirebaseFirestore.instance
-          .collection('halka_arzlar')
-          .where('durum', isEqualTo: 'islem')
-          .get(GetOptions(source: Source.serverAndCache));
-
       final cutoff = DateTime.now().subtract(const Duration(days: 365));
-      final ipos = snapshot.docs
-          .map((doc) => HistoricalIpo.fromJson(doc.data()))
-          .where(_isNotDummy)
-          .where((i) => i.islemTarihi.isAfter(cutoff))
-          .toList()
-        ..sort((a, b) => b.islemTarihi.compareTo(a.islemTarihi));
+      debugPrint('[Firestore] cutoff date: $cutoff');
+      
+      final List<HistoricalIpo> ipos = [];
+
+      // 🔥 SINGLE-FETCH OPTİMİZASYONU:
+      // Eğer Ana Sayfa (IpoService) bu verileri zaten çekmişse, 
+      // Firestore'a gidip boşa 20 okuma yapma, direkt RAM'deki paylaşılan listeyi kullan.
+      if (IpoService.sharedPayload != null && IpoService.sharedPayload!.isNotEmpty) {
+        debugPrint('[Firestore] 🚀 IpoService RAM bellek (sharedPayload) kullanılıyor, 0 Okuma Maliyeti!');
+        for (var data in IpoService.sharedPayload!) {
+          if (data['durum'] == 'islem') {
+            try {
+              final ipo = HistoricalIpo.fromJson(data);
+              if (_isNotDummy(ipo)) {
+                if (ipo.islemTarihi.isAfter(cutoff)) {
+                  ipos.add(ipo);
+                }
+              }
+            } catch (e) {
+              debugPrint('[Parse Error - RAM]: $e');
+            }
+          }
+        }
+      } else {
+        // RAM'de yoksa mecbur Firestore'a git
+        final snapshot = await FirebaseFirestore.instance
+            .collection('halka_arzlar')
+            .get(GetOptions(source: kIsWeb ? Source.server : Source.serverAndCache));
+
+        for (var doc in snapshot.docs) {
+          final data = doc.data();
+          if (data['durum'] == 'islem') {
+            try {
+              final ipo = HistoricalIpo.fromJson(data);
+              if (_isNotDummy(ipo)) {
+                if (ipo.islemTarihi.isAfter(cutoff)) {
+                  ipos.add(ipo);
+                } else {
+                  debugPrint('[Skip] ${ipo.sirketKodu} islemTarihi (${ipo.islemTarihi}) is before cutoff.');
+                }
+              }
+            } catch (e, stacktrace) {
+              debugPrint('[Parse Error] ${doc.id}: $e');
+              debugPrint('$stacktrace');
+            }
+          }
+        }
+      }
+
+      ipos.sort((a, b) => b.islemTarihi.compareTo(a.islemTarihi));
 
       debugPrint('[Firestore ✓] ${ipos.length} islem IPO çekildi.');
       await _markStaticFetched();

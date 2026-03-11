@@ -8,9 +8,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'Web için ayrı FirebaseOptions tanımlamanız gerekiyor.',
-      );
+      return ios;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.iOS:

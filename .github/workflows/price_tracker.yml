@@ -2,8 +2,8 @@ name: Canlı Fiyat Takibi
 
 on:
   schedule:
-    # Her 5 dk'da bir, hafta içi, borsa saatleri (UTC 06:30–15:10 = TR 09:30–18:10)
-    - cron: '*/5 6-15 * * 1-5'
+    # Her 8 dk'da bir, hafta içi, borsa saatleri (UTC 06:30–15:10 = TR 09:30–18:10)
+    - cron: '*/8 6-15 * * 1-5'
   workflow_dispatch:
 
 jobs:
@@ -30,4 +30,4 @@ jobs:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_SA_KEY_JSON: ${{ secrets.FIREBASE_SA_KEY_JSON }}
           FIREBASE_RTDB_URL: ${{ secrets.FIREBASE_RTDB_URL }}
-        run: python backend/price_tracker.py
+        run: python backend/main_gemini.py --realtime

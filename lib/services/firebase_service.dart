@@ -16,25 +16,21 @@ class FirebaseService {
 
   /// Firebase'i başlat
   static Future<bool> init() async {
-    // Web platformunda Firebase yapılandırması farklı, şimdilik atla
-    if (kIsWeb) {
-      print('Web platformu — Firebase atlanıyor (bildirimler devre dışı)');
-      _initialized = false;
-      return false;
-    }
-
     try {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
       _initialized = true;
-      // FCM kurulumunu ayrı try-catch'e al — APNS token henüz hazır olmayabilir
-      try {
-        await _setupFCM();
-      } catch (fcmError) {
-        print('FCM kurulumu başarısız (APNS token hazır olmayabilir): $fcmError');
+      
+      if (!kIsWeb) {
+        // FCM kurulumunu ayrı try-catch'e al — APNS token henüz hazır olmayabilir
+        try {
+          await _setupFCM();
+        } catch (fcmError) {
+          print('FCM kurulumu başarısız (APNS token hazır olmayabilir): $fcmError');
+        }
+        await _setupLocalNotifications();
       }
-      await _setupLocalNotifications();
       return true;
     } catch (e) {
       print('Firebase başlatılamadı: $e');

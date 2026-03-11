@@ -10,6 +10,9 @@ class IpoService {
   static const String _boxName = 'ipo_cache_meta';
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
+  /// Hafızada tutulan son çekim verisi (Single Fetch Optimizasyonu için)
+  static List<Map<String, dynamic>>? sharedPayload;
+
   /// Bot güncelleme saati + 30 dk buffer
   static const int _guncellemeYenileSaat = 8;
   static const int _guncellemeYenileDk = 30;
@@ -76,9 +79,9 @@ class IpoService {
         debugPrint('[IpoService] 💾 Cihaz cache kullanılıyor (08:30\'a kadar geçerli).');
       }
 
-      final options = fromServer
-          ? const GetOptions(source: Source.serverAndCache)
-          : const GetOptions(source: Source.cache);
+      final options = (fromServer || kIsWeb)
+          ? GetOptions(source: kIsWeb ? Source.server : Source.serverAndCache)
+          : GetOptions(source: kIsWeb ? Source.server : Source.cache);
 
       var snapshot = await _db.collection('halka_arzlar').get(options);
 
@@ -86,7 +89,7 @@ class IpoService {
       if (!fromServer && snapshot.docs.isEmpty) {
         debugPrint('[IpoService] Cache boş, server\'dan çekiliyor...');
         snapshot = await _db.collection('halka_arzlar')
-            .get(const GetOptions(source: Source.serverAndCache));
+            .get(GetOptions(source: kIsWeb ? Source.server : Source.serverAndCache));
       }
 
       if (snapshot.docs.isEmpty) {
@@ -100,9 +103,12 @@ class IpoService {
       }
 
       final List<IpoModel> results = [];
+      final List<Map<String, dynamic>> rawPayloads = [];
+
       for (var doc in snapshot.docs) {
         final data = doc.data();
         data['sirket_kodu'] = doc.id;
+        rawPayloads.add(data);
         try {
           results.add(IpoModel.fromJson(data));
         } catch (e) {
@@ -110,6 +116,7 @@ class IpoService {
         }
       }
 
+      sharedPayload = rawPayloads; // Diğer servisler için paylaşılan veriyi kaydet
       debugPrint('[IpoService] ✅ ${results.length} IPO yüklendi (${fromServer ? "server" : "cache"})');
       return results;
 
@@ -117,7 +124,7 @@ class IpoService {
       debugPrint('[IpoService] ⚠️ Hata: $e — cache denenecek...');
       try {
         final fallback = await _db.collection('halka_arzlar')
-            .get(const GetOptions(source: Source.cache));
+            .get(GetOptions(source: kIsWeb ? Source.server : Source.cache));
         return fallback.docs.map((d) {
           final data = d.data();
           data['sirket_kodu'] = d.id;

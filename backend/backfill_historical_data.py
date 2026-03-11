@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """
-Halka Arz Günlük Bot — halkarz.com Kazıma + Yahoo Finance Fiyat
-================================================================
-GitHub Actions: Her gün 08:00 TR
+Historical Data Backfill - Son 20 halka arzı geçmiş fiyatlarıyla ekler
+=======================================================================
+Bu script bir kerelik çalışır ve:
+1. halkarz.com'dan son 20 halka arzı çeker
+2. Her halka arz için detaylı bilgileri alır
+3. Yahoo Finance'ten geçmiş fiyatları çeker (hafta sonları hariç)
+4. Firestore'a ekler
+5. Realtime Database'e güncel fiyatları yazar
 
-1. halkarz.com'dan ilk 20 halka arzı çeker
-2. Kategorize eder: Taslak / Arz / İşlem
-3. Taslak + Arz → detaylarıyla Firestore'a yazar
-4. İşlem → Yahoo Finance fiyat çekip Firestore fiyat_gecmisi'ne ekler
-5. Yeni arz veya durum değişikliği → FCM bildirim
+Kullanım:
+    python backend/backfill_historical_data.py
 """
 
 import json
@@ -17,7 +19,7 @@ import re
 import random
 import time
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Optional, Dict, List
 
 import requests
 from bs4 import BeautifulSoup
@@ -28,14 +30,13 @@ from google.auth.transport.requests import Request
 FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "")
 FIREBASE_SA_KEY_JSON = os.environ.get("FIREBASE_SA_KEY_JSON", "")
 FIREBASE_RTDB_URL = os.environ.get("FIREBASE_RTDB_URL", "")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
 FIRESTORE_COLLECTION = "halka_arzlar"
-STATE_DOC_PATH = "meta/notification_state"
-FCM_V1_URL = "https://fcm.googleapis.com/v1/projects/{project_id}/messages:send"
-
 SCRAPE_BASE_URL = "https://halkarz.com"
+GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent"
 SCRAPE_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "tr-TR,tr;q=0.9",
 }
@@ -63,12 +64,14 @@ def _get_credentials(scopes):
         print(f"[HATA] Firebase credentials: {e}")
         return None
 
-def get_fcm_token():
-    c = _get_credentials(["https://www.googleapis.com/auth/firebase.messaging"])
-    return c.token if c else None
 
 def get_firestore_token():
     c = _get_credentials(["https://www.googleapis.com/auth/datastore"])
+    return c.token if c else None
+
+
+def get_rtdb_token():
+    c = _get_credentials(["https://www.googleapis.com/auth/firebase.database"])
     return c.token if c else None
 
 
@@ -77,6 +80,7 @@ def get_firestore_token():
 # ═══════════════════════════════════════════════════════════════════
 def _fs_url(path):
     return f"https://firestore.googleapis.com/v1/projects/{FIREBASE_PROJECT_ID}/databases/(default)/documents/{path}"
+
 
 def _to_fv(val):
     if val is None: return {"nullValue": None}
@@ -88,26 +92,6 @@ def _to_fv(val):
     if isinstance(val, dict): return {"mapValue": {"fields": {k: _to_fv(v) for k, v in val.items()}}}
     return {"stringValue": str(val)}
 
-def _from_fv(fv):
-    if "stringValue" in fv: return fv["stringValue"]
-    if "integerValue" in fv: return int(fv["integerValue"])
-    if "doubleValue" in fv: return fv["doubleValue"]
-    if "booleanValue" in fv: return fv["booleanValue"]
-    if "nullValue" in fv: return None
-    if "arrayValue" in fv: return [_from_fv(v) for v in fv.get("arrayValue", {}).get("values", [])]
-    if "mapValue" in fv: return {k: _from_fv(v) for k, v in fv.get("mapValue", {}).get("fields", {}).items()}
-    return None
-
-def fs_get(doc_path):
-    token = get_firestore_token()
-    if not token: return None
-    try:
-        r = requests.get(_fs_url(doc_path), headers={"Authorization": f"Bearer {token}"}, timeout=15)
-        if r.status_code == 200:
-            return {k: _from_fv(v) for k, v in r.json().get("fields", {}).items()}
-        if r.status_code == 404: return {}
-        return None
-    except: return None
 
 def fs_set(doc_path, data, merge=False):
     token = get_firestore_token()
@@ -123,64 +107,37 @@ def fs_set(doc_path, data, merge=False):
         return r.status_code == 200
     except: return False
 
-def fs_delete(doc_path):
-    token = get_firestore_token()
-    if not token: return False
-    try:
-        r = requests.delete(_fs_url(doc_path), headers={"Authorization": f"Bearer {token}"}, timeout=15)
-        return r.status_code == 200
-    except: return False
-
-def fs_collection(col):
-    token = get_firestore_token()
-    if not token: return []
-    docs, pt = [], None
-    try:
-        while True:
-            params = {"pageSize": 100}
-            if pt: params["pageToken"] = pt
-            r = requests.get(_fs_url(col), params=params, headers={"Authorization": f"Bearer {token}"}, timeout=30)
-            if r.status_code != 200: break
-            res = r.json()
-            for doc in res.get("documents", []):
-                p = {k: _from_fv(v) for k, v in doc.get("fields", {}).items()}
-                p["_doc_id"] = doc["name"].split("/")[-1]
-                docs.append(p)
-            pt = res.get("nextPageToken")
-            if not pt: break
-        return docs
-    except: return []
-
 
 # ═══════════════════════════════════════════════════════════════════
-# FCM BİLDİRİM
+# REALTIME DATABASE REST API
 # ═══════════════════════════════════════════════════════════════════
-def send_fcm(title, body, data=None):
-    if not FIREBASE_PROJECT_ID: return False
-    token = get_fcm_token()
-    if not token: return False
-    msg = {
-        "message": {
-            "topic": "halka_arz",
-            "notification": {"title": title, "body": body},
-            "android": {"priority": "high", "notification": {"sound": "default", "channel_id": "halka_arz_channel", "click_action": "FLUTTER_NOTIFICATION_CLICK"}},
-            "apns": {"payload": {"aps": {"sound": "default", "badge": 1}}},
-            "data": {k: str(v) for k, v in (data or {}).items()},
-        }
-    }
-    try:
-        r = requests.post(FCM_V1_URL.format(project_id=FIREBASE_PROJECT_ID), json=msg,
-                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json; UTF-8"}, timeout=10)
-        if r.status_code == 200:
-            print(f"  [FCM ✓] {title}")
-            return True
-        print(f"  [FCM HATA] {r.status_code}: {r.text[:100]}")
+def rtdb_set(path: str, data: dict) -> bool:
+    """Realtime Database'e veri yazar"""
+    if not FIREBASE_RTDB_URL:
+        print("[HATA] FIREBASE_RTDB_URL ayarlanmadı.")
         return False
-    except: return False
+    
+    token = get_rtdb_token()
+    if not token:
+        print("[HATA] RTDB token alınamadı.")
+        return False
+    
+    url = f"{FIREBASE_RTDB_URL}/{path}.json"
+    try:
+        r = requests.put(
+            url,
+            json=data,
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=10
+        )
+        return r.status_code == 200
+    except Exception as e:
+        print(f"[HATA] RTDB yazma hatası: {e}")
+        return False
 
 
 # ═══════════════════════════════════════════════════════════════════
-# WEB SCRAPING — halkarz.com
+# WEB SCRAPING
 # ═══════════════════════════════════════════════════════════════════
 def safe_get(url, timeout=15):
     time.sleep(random.uniform(0.5, 1.2))
@@ -191,6 +148,7 @@ def safe_get(url, timeout=15):
     except requests.RequestException as e:
         print(f"  [HATA] {url}: {e}")
         return None
+
 
 def parse_date_range(date_str):
     if not date_str or "hazırlanıyor" in date_str.lower():
@@ -209,24 +167,26 @@ def parse_date_range(date_str):
     except ValueError:
         return None, None
 
+
 def clean_money(text):
     text = text.replace("TL", "").replace("₺", "").strip().split("/")[0].strip()
     text = text.replace(".", "").replace(",", ".")
     try: return float(text)
     except: return 0.0
 
+
 def clean_lot(text):
     text = text.lower().replace("lot", "").replace(".", "").replace(",", "").strip()
     try: return int(text)
     except: return 0
 
+
 def fetch_detail(url):
     defaults = {
         "arz_fiyati": 0.0, "toplam_lot": 0, "dagitim_sekli": "Eşit",
         "konsorsiyum_lideri": "", "katilim_endeksine_uygun": False,
-        "kisi_basi_lot": "",
-        "bireysel_lot": 0, "bireysel_yuzde": 0, "sirket_aciklama": "",
-        "pazar": "", "bist_ilk_islem_tarihi": "",
+        "kisi_basi_lot": "", "bireysel_lot": 0, "bireysel_yuzde": 0,
+        "sirket_aciklama": "", "pazar": "", "bist_ilk_islem_tarihi": "",
     }
     if not url: return defaults
     resp = safe_get(url)
@@ -249,21 +209,18 @@ def fetch_detail(url):
         break
 
     body = soup.find("body")
-    if not body: return d
-    full_text = body.get_text("\n", strip=True)
+    if body:
+        full_text = body.get_text("\n", strip=True)
+        if "katılım endeksi" in full_text.lower():
+            idx = full_text.lower().find("katılım endeksi")
+            if "uygun" in full_text.lower()[idx:idx+100]:
+                d["katilim_endeksine_uygun"] = True
 
-    # Katılım endeksi kontrolü aşağıda yapılıyor
-
-    if "katılım endeksi" in full_text.lower():
-        idx = full_text.lower().find("katılım endeksi")
-        if "uygun" in full_text.lower()[idx:idx+100]:
-            d["katilim_endeksine_uygun"] = True
-
-    for h2 in soup.find_all("h2"):
-        if h2.get_text(strip=True).startswith("(") or "A.Ş." in h2.get_text(strip=True):
-            sib = h2.find_next_sibling("p")
-            if sib: d["sirket_aciklama"] = sib.get_text(strip=True)[:500]
-            break
+        for h2 in soup.find_all("h2"):
+            if h2.get_text(strip=True).startswith("(") or "A.Ş." in h2.get_text(strip=True):
+                sib = h2.find_next_sibling("p")
+                if sib: d["sirket_aciklama"] = sib.get_text(strip=True)[:500]
+                break
     return d
 
 
@@ -330,28 +287,90 @@ def kategorize(start_dt, end_dt, bugun):
 
 
 # ═══════════════════════════════════════════════════════════════════
-# YAHOO FINANCE — Kapanış fiyatı (işlem gören hisseler için)
+# GEMINI AI
 # ═══════════════════════════════════════════════════════════════════
-def fetch_yahoo_prices(ticker_list):
-    """Yahoo Finance'ten hisse fiyatlarını çeker. Dönüş: {KOD: fiyat}"""
-    if not ticker_list: return {}
+def ask_gemini(prompt: str) -> Optional[str]:
+    """Gemini AI'ya soru sorar"""
+    if not GEMINI_API_KEY:
+        print("[UYARI] GEMINI_API_KEY ayarlanmadı, analiz atlanıyor.")
+        return "Yapay zeka analizi yapılamadı."
+    
+    try:
+        response = requests.post(
+            f"{GEMINI_API_URL}?key={GEMINI_API_KEY}",
+            json={
+                "contents": [{
+                    "parts": [{"text": prompt}]
+                }]
+            },
+            headers={"Content-Type": "application/json"},
+            timeout=30
+        )
+        
+        if response.status_code == 200:
+            result = response.json()
+            if "candidates" in result and len(result["candidates"]) > 0:
+                text = result["candidates"][0]["content"]["parts"][0]["text"]
+                return text.strip()
+        else:
+            print(f"      [HATA] Gemini API: {response.status_code}")
+        
+        return "Yapay zeka analizi yapılamadı."
+    except Exception as e:
+        print(f"      [HATA] Gemini API çağrısı: {e}")
+        return "Yapay zeka analizi yapılamadı."
+
+
+def get_stock_analysis(sirket_adi: str, sirket_kodu: str, sirket_aciklama: str, arz_fiyati: float) -> str:
+    """Gemini'dan hisse analizi alır"""
+    prompt = f"""
+{sirket_adi} ({sirket_kodu}) hissesi hakkında kısa bir yatırım analizi yap.
+
+Şirket Bilgileri:
+- Halka arz fiyatı: ₺{arz_fiyati}
+- Açıklama: {sirket_aciklama}
+
+Lütfen şu konularda kısa ve öz bir analiz yap (maksimum 150 kelime):
+1. Şirketin sektörü ve potansiyeli
+2. Halka arz fiyatının değerlendirmesi
+3. Yatırımcılar için öneriler
+4. Dikkat edilmesi gereken riskler
+
+Sadece analiz metnini ver, başlık veya ek açıklama ekleme.
+"""
+    
+    return ask_gemini(prompt)
+
+
+# ═══════════════════════════════════════════════════════════════════
+# YAHOO FINANCE - Geçmiş Fiyatlar
+# ═══════════════════════════════════════════════════════════════════
+def fetch_historical_prices(ticker: str, start_date: datetime) -> Dict[str, float]:
+    """Yahoo Finance'ten geçmiş fiyatları çeker (hafta sonları hariç)"""
     try:
         import yfinance as yf
-        symbols = [f"{t}.IS" for t in ticker_list]
-        print(f"  Yahoo Finance: {len(symbols)} hisse sorgulanıyor...")
+        symbol = f"{ticker}.IS"
+        print(f"    {ticker} için geçmiş fiyatlar çekiliyor...")
+        
+        tk = yf.Ticker(symbol)
+        hist = tk.history(start=start_date, end=datetime.now())
+        
+        if hist.empty:
+            print(f"      {ticker} için fiyat bulunamadı.")
+            return {}
+        
         prices = {}
-        for kod, sym in zip(ticker_list, symbols):
-            try:
-                tk = yf.Ticker(sym)
-                hist = tk.history(period="5d")
-                if not hist.empty:
-                    prices[kod] = round(float(hist["Close"].iloc[-1]), 2)
-                    print(f"    {kod} → ₺{prices[kod]}")
-            except Exception as e:
-                print(f"    {kod} fiyat alınamadı: {e}")
+        for date, row in hist.iterrows():
+            # Hafta sonlarını atla
+            if date.weekday() >= 5:  # 5=Cumartesi, 6=Pazar
+                continue
+            date_str = date.strftime("%Y-%m-%d")
+            prices[date_str] = round(float(row["Close"]), 2)
+        
+        print(f"      ✓ {len(prices)} günlük fiyat alındı.")
         return prices
-    except ImportError:
-        print("  [HATA] yfinance yüklü değil!")
+    except Exception as e:
+        print(f"      [HATA] {ticker} fiyat çekme hatası: {e}")
         return {}
 
 
@@ -361,7 +380,7 @@ def fetch_yahoo_prices(ticker_list):
 def main():
     bugun = datetime.now()
     print("=" * 60)
-    print(f"  Günlük Halka Arz Botu — {bugun.strftime('%Y-%m-%d %H:%M')}")
+    print(f"  Historical Data Backfill — {bugun.strftime('%Y-%m-%d %H:%M')}")
     print("=" * 60)
 
     # 1. Scrape
@@ -370,13 +389,8 @@ def main():
         print("[BİTTİ] Veri alınamadı.")
         return
 
-    # 2. Mevcut state'i oku
-    print("\n[2/4] Bildirim durumu okunuyor...")
-    state = fs_get(STATE_DOC_PATH) or {}
-    prev_docs = {d["_doc_id"]: d for d in fs_collection(FIRESTORE_COLLECTION)}
-
-    # 3. Kategorize et ve TÜM detayları çek
-    print("\n[3/5] Kategorize ediliyor ve detaylar çekiliyor...")
+    # 2. Kategorize et ve detayları çek
+    print("\n[2/5] Kategorize ediliyor ve detaylar çekiliyor...")
     taslak_list, arz_list, islem_list = [], [], []
 
     for item in raw_list:
@@ -385,10 +399,15 @@ def main():
         kat = kategorize(item["start_dt"], item["end_dt"], bugun)
         item["kategori"] = kat
 
-        # TÜM halka arzlar için detay sayfasını çek
         print(f"  [{kat.upper()}] {adi} ({kod}) detay çekiliyor...")
         det = fetch_detail(item["detail_url"])
         item["det"] = det
+        
+        # Gemini'dan analiz al
+        print(f"    Yapay zeka analizi alınıyor...")
+        item["yapay_zeka_yorumu"] = get_stock_analysis(
+            adi, kod, det["sirket_aciklama"], det["arz_fiyati"]
+        )
 
         if kat == "taslak":
             taslak_list.append(item)
@@ -397,112 +416,82 @@ def main():
         else:
             islem_list.append(item)
 
-    # 4. Firestore'a yaz
-    print("\n[4/5] Firestore'a yazılıyor...")
+    # 3. Firestore'a yaz
+    print("\n[3/5] Firestore'a yazılıyor...")
 
     def build_doc(item, kat, extra=None):
         det = item["det"]
         doc = {
-            "sirket_kodu": item["sirket_kodu"], "sirket_adi": item["sirket_adi"],
-            "durum": kat, "tarih": item["tarih_str"],
-            "arz_fiyati": det["arz_fiyati"], "toplam_lot": det["toplam_lot"],
-            "dagitim_sekli": det["dagitim_sekli"], "konsorsiyum_lideri": det["konsorsiyum_lideri"],
+            "sirket_kodu": item["sirket_kodu"],
+            "sirket_adi": item["sirket_adi"],
+            "durum": kat,
+            "tarih": item["tarih_str"],
+            "arz_fiyati": det["arz_fiyati"],
+            "toplam_lot": det["toplam_lot"],
+            "dagitim_sekli": det["dagitim_sekli"],
+            "konsorsiyum_lideri": det["konsorsiyum_lideri"],
             "katilim_endeksine_uygun": det["katilim_endeksine_uygun"],
             "kisi_basi_lot": det["kisi_basi_lot"],
-            "bireysel_lot": det["bireysel_lot"],
-            "bireysel_yuzde": det["bireysel_yuzde"], "sirket_aciklama": det["sirket_aciklama"],
-            "pazar": det["pazar"], "bist_ilk_islem_tarihi": det["bist_ilk_islem_tarihi"],
+            "sirket_aciklama": det["sirket_aciklama"],
+            "pazar": det["pazar"],
+            "bist_ilk_islem_tarihi": det["bist_ilk_islem_tarihi"],
+            "yapay_zeka_yorumu": item.get("yapay_zeka_yorumu", ""),
             "guncelleme_zamani": bugun.isoformat(),
         }
         if extra:
             doc.update(extra)
         return doc
 
-    # ── TASLAK + ARZ → Firestore'a yaz (merge=False) ──
+    # TASLAK + ARZ
     for item in taslak_list + arz_list:
         kod = item["sirket_kodu"]
         adi = item["sirket_adi"]
         kat = item["kategori"]
         doc = build_doc(item, kat)
         fs_set(f"{FIRESTORE_COLLECTION}/{kod}", doc, merge=False)
+        print(f"  ✓ {adi} ({kod}) Firestore'a yazıldı.")
 
-        # Bildirim: yeni arz mı?
-        if f"yeni_arz_{kod}" not in state:
-            send_fcm("🆕 Yeni Halka Arz!", f"{adi} — ₺{item['det']['arz_fiyati']}", {"type": "yeni_arz", "ticker": kod})
-            state[f"yeni_arz_{kod}"] = bugun.isoformat()
-
-        # Bildirim: durum değişikliği?
-        prev = prev_docs.get(kod, {})
-        if prev.get("durum") and prev["durum"] != kat:
-            if kat == "arz":
-                send_fcm("📢 Talep Toplama Başladı!", f"{adi} halka arzı talep topluyor!", {"type": "durum_degisim", "ticker": kod})
-            state[f"durum_{kod}_{kat}"] = bugun.isoformat()
-
-    # ── İŞLEM → Detay + Yahoo Finance fiyat + Firestore güncelle ──
+    # İŞLEM - Geçmiş fiyatlarla
     if islem_list:
-        print(f"\n  İşlem gören {len(islem_list)} hisse için fiyat çekiliyor...")
-        islem_kodlari = [i["sirket_kodu"] for i in islem_list]
-        fiyatlar = fetch_yahoo_prices(islem_kodlari)
-
+        print(f"\n  İşlem gören {len(islem_list)} hisse için geçmiş fiyatlar çekiliyor...")
+        
+        realtime_prices = {}
+        
         for item in islem_list:
             kod = item["sirket_kodu"]
             adi = item["sirket_adi"]
-            fiyat = fiyatlar.get(kod)
-
-            # Mevcut dokümanı oku (fiyat_gecmisi'ni korumak için)
-            mevcut = fs_get(f"{FIRESTORE_COLLECTION}/{kod}") or {}
-            fiyat_gecmisi = mevcut.get("fiyat_gecmisi", {})
-            if not isinstance(fiyat_gecmisi, dict): fiyat_gecmisi = {}
-
+            
+            # Borsaya açılış tarihini bul
+            start_date = item["end_dt"] if item["end_dt"] else bugun - timedelta(days=365)
+            
+            # Geçmiş fiyatları çek
+            fiyat_gecmisi = fetch_historical_prices(kod, start_date)
+            
             extra = {}
-            if fiyat:
-                fiyat_gecmisi[bugun.strftime("%Y-%m-%d")] = fiyat
-                extra["son_fiyat"] = fiyat
+            if fiyat_gecmisi:
+                # Son fiyatı al
+                sorted_dates = sorted(fiyat_gecmisi.keys(), reverse=True)
+                son_fiyat = fiyat_gecmisi[sorted_dates[0]] if sorted_dates else 0
+                
+                extra["son_fiyat"] = son_fiyat
                 extra["fiyat_gecmisi"] = fiyat_gecmisi
-                print(f"  [İŞLEM] {adi} ({kod}) → ₺{fiyat}")
+                realtime_prices[kod] = son_fiyat
+                print(f"  [İŞLEM] {adi} ({kod}) → ₺{son_fiyat} ({len(fiyat_gecmisi)} gün)")
             else:
                 extra["son_fiyat"] = "Borsaya açılmadı henüz"
                 print(f"  [İŞLEM] {adi} ({kod}) → Borsaya açılmadı henüz")
 
             doc = build_doc(item, "islem", extra)
-            # Mevcut fiyat_gecmisi'ni korumak için merge=True
-            fs_set(f"{FIRESTORE_COLLECTION}/{kod}", doc, merge=True)
+            fs_set(f"{FIRESTORE_COLLECTION}/{kod}", doc, merge=False)
+            print(f"  ✓ {adi} ({kod}) Firestore'a yazıldı.")
 
-            # Bildirim: durum değişikliği (arz → islem)?
-            prev = prev_docs.get(kod, {})
-            if prev.get("durum") and prev["durum"] != "islem":
-                dkey = f"durum_{kod}_islem"
-                if dkey not in state:
-                    send_fcm("🔔 Borsada İşlem Başladı!", f"{adi} artık borsada işlem görüyor!", {"type": "islem_basladi", "ticker": kod})
-                    state[dkey] = bugun.isoformat()
-
-    # 5. State kaydet
-    print(f"\n[5/5] Bildirim durumu kaydediliyor...")
-    cutoff = bugun - timedelta(days=7)
-    cleaned = {}
-    for k, v in state.items():
-        try:
-            if datetime.fromisoformat(str(v)) > cutoff: cleaned[k] = v
-        except: cleaned[k] = v
-    fs_set(STATE_DOC_PATH, cleaned, merge=False)
-
-    # 6. Eski halka arzları sil (son 20'de olmayanlar)
-    print(f"\n[6/6] Eski halka arzlar temizleniyor...")
-    aktif_kodlar = set(i["sirket_kodu"] for i in taslak_list + arz_list + islem_list)
-    mevcut_docs = fs_collection(FIRESTORE_COLLECTION)
-    silinen = 0
-    for doc in mevcut_docs:
-        doc_id = doc.get("_doc_id", "")
-        if doc_id and doc_id not in aktif_kodlar:
-            if fs_delete(f"{FIRESTORE_COLLECTION}/{doc_id}"):
-                print(f"  [×] {doc_id} silindi (artık ilk 20'de değil)")
-                silinen += 1
+        # 4. Realtime Database'e güncel fiyatları yaz
+        if realtime_prices:
+            print(f"\n[5/5] Realtime Database'e {len(realtime_prices)} fiyat yazılıyor...")
+            if rtdb_set("prices", realtime_prices):
+                print(f"  ✓ Realtime Database güncellendi.")
             else:
-                print(f"  [!] {doc_id} silinemedi")
-    if silinen:
-        print(f"  Toplam {silinen} eski doküman silindi.")
-    else:
-        print(f"  Temizlenecek doküman yok.")
+                print(f"  ✗ Realtime Database güncellenemedi.")
 
     print("\n" + "=" * 60)
     print(f"  Taslak: {len(taslak_list)} | Arz: {len(arz_list)} | İşlem: {len(islem_list)}")
