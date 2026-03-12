@@ -310,9 +310,54 @@ def fetch_detail(url):
                     print(f"Bireysel lot parse hatası: {e}")
 
     full_text = soup.get_text("\n", strip=True)
-    if "katılım endeksi" in full_text.lower():
-        idx = full_text.lower().find("katılım endeksi")
-        if "uygun" in full_text.lower()[idx:idx+100]: d["katilim_endeksine_uygun"] = True
+    
+    # ── katilim_endeksine_uygun ──
+    katilim = False
+    for li in soup.find_all("li", class_="endks-m"):
+        if "katılım" in li.get_text(strip=True).lower():
+            katilim = True
+            break
+    if not katilim:
+        fl = full_text.lower()
+        if "katılım endeksi" in fl:
+            idx = fl.find("katılım endeksi")
+            w = fl[idx:idx+120]
+            if "uygun değil" not in w and "uygun degil" not in w and "uygun" in w:
+                katilim = True
+    d["katilim_endeksine_uygun"] = katilim
+
+    # ── fon_kullanim_yeri ──
+    fon_items = []
+    lines = full_text.split("\n")
+    start_idx = None
+    for i, line in enumerate(lines):
+        clean = line.strip().lower()
+        if clean in ("fonun kullanım yeri", "fon kullanım yeri"):
+            start_idx = i
+            break
+    
+    if start_idx is not None:
+        for j in range(start_idx + 1, min(start_idx + 15, len(lines))):
+            line = lines[j].strip()
+            if line.startswith("*"): break
+            if not line.startswith("-"): break
+            
+            # Lines look like: "- %25-40 Description text."
+            m = re.match(r"^-\s+%([0-9][0-9,.\-]*)\s+(.*)", line)
+            if m:
+                pct_raw = m.group(1).replace(",", ".")
+                desc = m.group(2).strip().rstrip(".")
+                
+                nums = re.findall(r"\d+(?:\.\d+)?", pct_raw)
+                if nums:
+                    parts = [float(n) for n in nums]
+                    pct = int(sum(parts) / len(parts))
+                else:
+                    pct = 0
+                    
+                gorunen = "%" + m.group(1)
+                fon_items.append({"yuzde": pct, "gorunen_yuzde": gorunen, "aciklama": desc})
+    d["fon_kullanim_yeri"] = fon_items
 
     for h2 in soup.find_all("h2"):
         if h2.get_text(strip=True).startswith("(") or "A.Ş." in h2.get_text(strip=True):
@@ -478,7 +523,7 @@ def run_daily():
             "sirket_aciklama": item.get("yapay_zeka_yorumu", ""), # Flutterdaki UI icin AI yorumu sirket_aciklamaya basilacak
             "bireysel_lot": det.get("bireysel_lot", 0.0),
             "bireysel_yuzde": det.get("bireysel_yuzde", 0),
-            "iskonto_orani": 0, "fon_kullanim_yeri": "", "son_katilimci_sayilari": "",
+            "iskonto_orani": 0, "fon_kullanim_yeri": det.get("fon_kullanim_yeri", []), "son_katilimci_sayilari": "",
             "guncelleme_zamani": bugun.isoformat()
         }
         if extra: doc.update(extra)

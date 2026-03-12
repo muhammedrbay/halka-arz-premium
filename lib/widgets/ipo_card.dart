@@ -151,89 +151,72 @@ class IpoCard extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              // Alt satır: Fiyat, Lot, Katılım
+              // Alt satır: Fiyat, Lot dikey dizilim + sağda Katılım rozeti
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  _buildInfoChip(
-                    Icons.monetization_on_outlined,
-                    '₺${ipo.arzFiyati.toStringAsFixed(2)}',
-                    'Arz Fiyatı',
-                  ),
-                  if (ipo.durum == 'islem' && RealtimePriceService.getPrice(ipo.sirketKodu) != null)
-                    _buildInfoChip(
-                      Icons.show_chart_rounded,
-                      '₺${RealtimePriceService.getPrice(ipo.sirketKodu)!.toStringAsFixed(2)}',
-                      'Güncel Fiyat',
-                      color: const Color(0xFF00D4AA),
+                  // Sol taraf: fiyat chip'leri
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            _buildInfoChip(
+                              Icons.monetization_on_outlined,
+                              '₺${ipo.arzFiyati.toStringAsFixed(2)}',
+                              'Arz Fiyatı',
+                            ),
+                            if (ipo.durum == 'islem' && RealtimePriceService.getPrice(ipo.sirketKodu) != null) ...[
+                              const SizedBox(width: 24),
+                              _buildInfoChip(
+                                Icons.show_chart_rounded,
+                                '₺${RealtimePriceService.getPrice(ipo.sirketKodu)!.toStringAsFixed(2)}',
+                                'Güncel Fiyat',
+                                color: const Color(0xFF00D4AA),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _buildInfoChip(
+                          Icons.inventory_2_outlined,
+                          '${_formatNumber(ipo.toplamLot)} Lot',
+                          'Toplam',
+                        ),
+                      ],
                     ),
-                  _buildInfoChip(
-                    Icons.inventory_2_outlined,
-                    '${_formatNumber(ipo.toplamLot)} Lot',
-                    'Toplam',
                   ),
+                  // Sağ taraf: Katılım rozeti (ortalanmış)
+                  if (ipo.katilimEndeksineUygun) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF00D4AA), Color(0xFF00B4D8)],
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.verified, color: Colors.white, size: 14),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Katılım',
+                            style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
-
-              // ── Katılım & İşlem rozet satırı ──────────────────────────────
-              if (ipo.katilimEndeksineUygun || ipo.durum == 'islem') ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    if (ipo.katilimEndeksineUygun)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF00D4AA), Color(0xFF00B4D8)],
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.verified, color: Colors.white, size: 12),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Katılım Endeksi',
-                              style: GoogleFonts.inter(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (ipo.durum == 'islem')
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF00B4D8).withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF00B4D8).withValues(alpha: 0.4)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.show_chart_rounded, color: Color(0xFF00B4D8), size: 12),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Borsada İşlem Görüyor',
-                              style: GoogleFonts.inter(
-                                color: const Color(0xFF00B4D8),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
 
               if (ipo.tarih.isNotEmpty) ...[
                 const SizedBox(height: 10),

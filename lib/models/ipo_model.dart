@@ -19,6 +19,7 @@ class IpoModel {
   // İşlem gören hisseler için:
   final dynamic sonFiyat; // double veya "Borsaya açılmadı henüz"
   final Map<String, dynamic> fiyatGecmisi;
+  final List<Map<String, dynamic>> fonKullanimYeri;
 
   IpoModel({
     required this.sirketKodu,
@@ -39,6 +40,7 @@ class IpoModel {
     required this.guncellemeZamani,
     required this.sonFiyat,
     required this.fiyatGecmisi,
+    required this.fonKullanimYeri,
   });
 
   factory IpoModel.fromJson(Map<String, dynamic> json) {
@@ -61,6 +63,9 @@ class IpoModel {
       guncellemeZamani: json['guncelleme_zamani'] ?? '',
       sonFiyat: json['son_fiyat'],
       fiyatGecmisi: Map<String, dynamic>.from(json['fiyat_gecmisi'] ?? {}),
+      fonKullanimYeri: (json['fon_kullanim_yeri'] is List)
+          ? (json['fon_kullanim_yeri'] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList()
+          : [],
     );
   }
 
@@ -84,6 +89,7 @@ class IpoModel {
       'guncelleme_zamani': guncellemeZamani,
       'son_fiyat': sonFiyat,
       'fiyat_gecmisi': fiyatGecmisi,
+      'fon_kullanim_yeri': fonKullanimYeri,
     };
   }
 

@@ -123,6 +123,14 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
 
                   const SizedBox(height: 20),
 
+                  // Fon Kullanım Yeri
+                  if (ipo.fonKullanimYeri.isNotEmpty) ...[
+                    _buildSectionTitle('Fon Kullanım Yeri'),
+                    const SizedBox(height: 12),
+                    _buildFonKullanimCard(ipo.fonKullanimYeri),
+                    const SizedBox(height: 20),
+                  ],
+
                   // İşlem gören hisseler için açıklama
                   if (ipo.durum == 'islem' &&
                       ipo.sirketAciklama.isNotEmpty) ...[
@@ -473,5 +481,82 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
     } catch (_) {
       return dateStr;
     }
+  }
+
+  // ── Fon Kullanım Yeri — renkli bar + legend ───────────────────
+  static const _fonColors = [
+    Color(0xFF00D4AA), // yeşil
+    Color(0xFF00B4D8), // mavi
+    Color(0xFFFFBE0B), // sarı
+    Color(0xFFFF6B6B), // kırmızı
+    Color(0xFF845EC2), // mor
+    Color(0xFFFF9671), // turuncu
+    Color(0xFF4ECDC4), // turkuaz
+    Color(0xFFD65DB1), // pembe
+  ];
+
+  Widget _buildFonKullanimCard(List<Map<String, dynamic>> items) {
+    final total = items.fold<int>(0, (s, e) => s + ((e['yuzde'] as int?) ?? 0));
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1F38),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF2A2F4A), width: 0.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Renkli bar
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              height: 14,
+              child: Row(
+                children: [
+                  for (int i = 0; i < items.length; i++)
+                    Expanded(
+                      flex: ((items[i]['yuzde'] as int?) ?? 0).clamp(1, 100),
+                      child: Container(color: _fonColors[i % _fonColors.length]),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          // Legend rows
+          for (int i = 0; i < items.length; i++) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Container(
+                    width: 10, height: 10,
+                    decoration: BoxDecoration(
+                      color: _fonColors[i % _fonColors.length],
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      items[i]['aciklama'] ?? '',
+                      style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    items[i]['gorunen_yuzde'] ?? '%${items[i]['yuzde'] ?? 0}',
+                    style: GoogleFonts.inter(
+                      color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
