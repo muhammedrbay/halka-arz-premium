@@ -2,8 +2,8 @@ name: Günlük Halka Arz Botu
 
 on:
   schedule:
-    # Her hafta içi (Pzt-Cum) 08:00 TR = 05:00 UTC
-    - cron: '0 5 * * 1-5'
+    # Her hafta içi (Pzt-Cum) 19:00 TR = 16:00 UTC (borsa kapandıktan sonra)
+    - cron: '0 16 * * 1-5'
   workflow_dispatch:
 
 jobs:
