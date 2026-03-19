@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../models/ipo_model.dart';
 import '../services/ipo_service.dart';
 import '../widgets/ipo_card.dart';
 import '../widgets/katilim_toggle.dart';
 import '../services/realtime_price_service.dart';
 import '../services/ad_service.dart';
+import '../theme/app_colors.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 enum _SortType { tarihYeni, tarihEski, fiyatArtan, fiyatAzalan, isimAZ, isimZA }
@@ -34,7 +36,6 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _loadData() async {
-    // Önce cache'ten göster (anında — spinner yok)
     final cached = await IpoService.getIpos();
     if (cached.isNotEmpty && mounted) {
       setState(() {
@@ -42,12 +43,10 @@ class _HomeScreenState extends State<HomeScreen>
         _isLoading = false;
       });
     }
-    // Arka planda RTDB fiyatları güncelle (cache 3dk)
     try {
       await RealtimePriceService.fetchAll();
       if (mounted) setState(() {});
     } catch (_) {}
-    // Hâlâ veri yoksa loading kapat
     if (_isLoading && mounted) {
       setState(() => _isLoading = false);
     }
@@ -58,7 +57,6 @@ class _HomeScreenState extends State<HomeScreen>
     if (_katilimFilter) {
       filtered = IpoService.filterKatilimEndeksi(filtered);
     }
-    // Sıralama uygula
     filtered = List.from(filtered);
     switch (_sortType) {
       case _SortType.tarihYeni:
@@ -82,6 +80,7 @@ class _HomeScreenState extends State<HomeScreen>
     }
     return filtered;
   }
+
   static const _ayMap = {
     'ocak': 1, 'şubat': 2, 'mart': 3, 'nisan': 4,
     'mayıs': 5, 'haziran': 6, 'temmuz': 7, 'ağustos': 8,
@@ -91,7 +90,6 @@ class _HomeScreenState extends State<HomeScreen>
   DateTime _parseDate(String s) {
     if (s.isEmpty) return DateTime(2000);
     try {
-      // DD.MM.YYYY: "05.03.2025" veya "05.03.2025 - 07.03.2025"
       if (s.contains('.')) {
         final part = s.split(' - ').last.trim().split(' ').first.trim();
         final parts = part.split('.');
@@ -99,10 +97,8 @@ class _HomeScreenState extends State<HomeScreen>
           return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
         }
       }
-      // ISO: "2025-03-05"
       final iso = DateTime.tryParse(s);
       if (iso != null) return iso;
-      // Türkçe: "28-29-30 Ocak 2026" veya "5-6 Şubat 2026"
       final tokens = s.replaceAll(RegExp(r'\(.*?\)'), '').trim().split(RegExp(r'\s+'));
       if (tokens.length >= 3) {
         final yil = int.tryParse(tokens.last);
@@ -119,7 +115,6 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   DateTime _getSortDate(IpoModel ipo) {
-    // Kartta gösterilen tarih alanına göre sırala
     if (ipo.tarih.isNotEmpty) return _parseDate(ipo.tarih);
     if (ipo.bistIlkIslemTarihi.isNotEmpty) return _parseDate(ipo.bistIlkIslemTarihi);
     if (ipo.guncellemeZamani.isNotEmpty) return _parseDate(ipo.guncellemeZamani);
@@ -135,13 +130,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0A0E21), Color(0xFF0F1328)],
-        ),
-      ),
+      color: AppColors.background,
       child: SafeArea(
         child: Column(
           children: [
@@ -153,9 +142,9 @@ class _HomeScreenState extends State<HomeScreen>
             _buildTabBar(),
             Expanded(
               child: _isLoading
-                  ? const Center(
+                  ? Center(
                       child: CircularProgressIndicator(
-                        color: Color(0xFF00D4AA),
+                        color: AppColors.deepBlue,
                       ),
                     )
                   : TabBarView(
@@ -181,13 +170,11 @@ class _HomeScreenState extends State<HomeScreen>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF00D4AA), Color(0xFF00B4D8)],
-              ),
+              color: AppColors.deepBlue,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
-              Icons.trending_up_rounded,
+            child: PhosphorIcon(
+              PhosphorIconsRegular.chartLineUp,
               color: Colors.white,
               size: 22,
             ),
@@ -199,21 +186,23 @@ class _HomeScreenState extends State<HomeScreen>
               Text(
                 'Halka Arz Takip',
                 style: GoogleFonts.inter(
-                  color: Colors.white,
+                  color: AppColors.textPrimary,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               Text(
                 'Güncel halka arzları keşfet',
-                style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
+                style: GoogleFonts.inter(
+                    color: AppColors.textTertiary, fontSize: 12),
               ),
             ],
           ),
           const Spacer(),
           IconButton(
             onPressed: _loadData,
-            icon: const Icon(Icons.refresh_rounded, color: Color(0xFF00D4AA)),
+            icon: PhosphorIcon(PhosphorIconsRegular.arrowsClockwise,
+                color: AppColors.deepBlue),
           ),
         ],
       ),
@@ -225,22 +214,20 @@ class _HomeScreenState extends State<HomeScreen>
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFF12162B),
+        color: AppColors.surfaceSecondary,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2A2F4A), width: 0.5),
+        border: Border.all(color: AppColors.border),
       ),
       child: TabBar(
         controller: _tabController,
         indicator: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF00D4AA), Color(0xFF00B4D8)],
-          ),
+          color: AppColors.deepBlue,
           borderRadius: BorderRadius.circular(10),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
         dividerColor: Colors.transparent,
         labelColor: Colors.white,
-        unselectedLabelColor: Colors.white54,
+        unselectedLabelColor: AppColors.textSecondary,
         labelStyle: GoogleFonts.inter(
           fontWeight: FontWeight.w600,
           fontSize: 12,
@@ -250,7 +237,8 @@ class _HomeScreenState extends State<HomeScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.edit_note_rounded, size: 16),
+                PhosphorIcon(PhosphorIconsRegular.notepad,
+                    size: 16, color: Colors.white),
                 const SizedBox(width: 4),
                 Text('Taslak', style: GoogleFonts.inter(fontSize: 12)),
               ],
@@ -260,7 +248,8 @@ class _HomeScreenState extends State<HomeScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.how_to_vote_rounded, size: 16),
+                PhosphorIcon(PhosphorIconsRegular.handCoins,
+                    size: 16, color: Colors.white),
                 const SizedBox(width: 4),
                 Text('Arz', style: GoogleFonts.inter(fontSize: 12)),
               ],
@@ -270,7 +259,8 @@ class _HomeScreenState extends State<HomeScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.show_chart_rounded, size: 16),
+                PhosphorIcon(PhosphorIconsRegular.chartLineUp,
+                    size: 16, color: Colors.white),
                 const SizedBox(width: 4),
                 Text('İşlem', style: GoogleFonts.inter(fontSize: 12)),
               ],
@@ -284,7 +274,6 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _buildIpoList(String durum, {bool showSort = false}) {
     final ipos = _getFilteredIpos(durum);
     if (ipos.isEmpty) {
-      // Taslaklar sekmesine özel mesaj
       if (durum == 'taslak') {
         return Center(
           child: Padding(
@@ -292,12 +281,9 @@ class _HomeScreenState extends State<HomeScreen>
             child: Container(
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1F38),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: const Color(0xFFFFBE0B).withValues(alpha: 0.2),
-                  width: 1,
-                ),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -305,12 +291,12 @@ class _HomeScreenState extends State<HomeScreen>
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFFBE0B).withValues(alpha: 0.1),
+                      color: AppColors.deepBlue.withOpacity(0.06),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
-                      Icons.hourglass_empty_rounded,
-                      color: Color(0xFFFFBE0B),
+                    child: PhosphorIcon(
+                      PhosphorIconsRegular.hourglassMedium,
+                      color: AppColors.deepBlue,
                       size: 32,
                     ),
                   ),
@@ -318,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen>
                   Text(
                     'Şu an aktif taslak veri bulunmuyor',
                     style: GoogleFonts.inter(
-                      color: Colors.white,
+                      color: AppColors.textPrimary,
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                     ),
@@ -328,7 +314,7 @@ class _HomeScreenState extends State<HomeScreen>
                   Text(
                     'SPK tarafından yeni halka arz taslağı yayınlandığında burada listelenecektir.',
                     style: GoogleFonts.inter(
-                      color: Colors.white38,
+                      color: AppColors.textTertiary,
                       fontSize: 13,
                     ),
                     textAlign: TextAlign.center,
@@ -344,9 +330,9 @@ class _HomeScreenState extends State<HomeScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.inbox_outlined,
-              color: Colors.white.withValues(alpha: 0.15),
+            PhosphorIcon(
+              PhosphorIconsRegular.tray,
+              color: AppColors.border,
               size: 64,
             ),
             const SizedBox(height: 12),
@@ -354,7 +340,8 @@ class _HomeScreenState extends State<HomeScreen>
               _katilimFilter
                   ? 'Katılım endeksine uygun halka arz bulunamadı'
                   : 'Bu kategoride halka arz bulunamadı',
-              style: GoogleFonts.inter(color: Colors.white38, fontSize: 14),
+              style: GoogleFonts.inter(
+                  color: AppColors.textTertiary, fontSize: 14),
               textAlign: TextAlign.center,
             ),
           ],
@@ -367,12 +354,11 @@ class _HomeScreenState extends State<HomeScreen>
 
     return RefreshIndicator(
       onRefresh: _loadData,
-      color: const Color(0xFF00D4AA),
+      color: AppColors.deepBlue,
       child: ListView.builder(
         padding: const EdgeInsets.only(top: 4, bottom: 80),
         itemCount: ipos.length + (hasAd ? 1 : 0) + (showSort ? 1 : 0),
         itemBuilder: (context, index) {
-          // Sıralama satırı
           if (showSort && index == 0) {
             return _buildSortRow();
           }
@@ -380,8 +366,12 @@ class _HomeScreenState extends State<HomeScreen>
           if (hasAd && adjustedIndex == adIndex) {
             return AdService.buildNativeAdWidget('home');
           }
-          final ipoIndex = hasAd && adjustedIndex > adIndex ? adjustedIndex - 1 : adjustedIndex;
-          if (ipoIndex >= ipos.length || ipoIndex < 0) return const SizedBox.shrink();
+          final ipoIndex = hasAd && adjustedIndex > adIndex
+              ? adjustedIndex - 1
+              : adjustedIndex;
+          if (ipoIndex >= ipos.length || ipoIndex < 0) {
+            return const SizedBox.shrink();
+          }
           return IpoCard(ipo: ipos[ipoIndex]);
         },
       ),
@@ -404,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen>
         onTap: () {
           showModalBottomSheet(
             context: context,
-            backgroundColor: const Color(0xFF1A1F38),
+            backgroundColor: AppColors.background,
             shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
             ),
@@ -414,28 +404,48 @@ class _HomeScreenState extends State<HomeScreen>
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Text('Sıralama', style: GoogleFonts.inter(
-                      color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700,
-                    )),
+                    child: Text(
+                      'Sıralama',
+                      style: GoogleFonts.inter(
+                        color: AppColors.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                   ..._SortType.values.map((s) {
                     String text;
-                    IconData icon;
+                    PhosphorIconData icon;
                     switch (s) {
-                      case _SortType.tarihYeni: text = 'Tarih (Yeni → Eski)'; icon = Icons.calendar_month; break;
-                      case _SortType.tarihEski: text = 'Tarih (Eski → Yeni)'; icon = Icons.calendar_month; break;
-                      case _SortType.fiyatArtan: text = 'Fiyat (Düşük → Yüksek)'; icon = Icons.trending_up; break;
-                      case _SortType.fiyatAzalan: text = 'Fiyat (Yüksek → Düşük)'; icon = Icons.trending_down; break;
-                      case _SortType.isimAZ: text = 'İsim (A → Z)'; icon = Icons.sort_by_alpha; break;
-                      case _SortType.isimZA: text = 'İsim (Z → A)'; icon = Icons.sort_by_alpha; break;
+                      case _SortType.tarihYeni: text = 'Tarih (Yeni → Eski)'; icon = PhosphorIconsRegular.calendarBlank; break;
+                      case _SortType.tarihEski: text = 'Tarih (Eski → Yeni)'; icon = PhosphorIconsRegular.calendarBlank; break;
+                      case _SortType.fiyatArtan: text = 'Fiyat (Düşük → Yüksek)'; icon = PhosphorIconsRegular.trendUp; break;
+                      case _SortType.fiyatAzalan: text = 'Fiyat (Yüksek → Düşük)'; icon = PhosphorIconsRegular.trendDown; break;
+                      case _SortType.isimAZ: text = 'İsim (A → Z)'; icon = PhosphorIconsRegular.sortAscending; break;
+                      case _SortType.isimZA: text = 'İsim (Z → A)'; icon = PhosphorIconsRegular.sortDescending; break;
                     }
                     return ListTile(
-                      leading: Icon(icon, color: _sortType == s ? const Color(0xFF00D4AA) : Colors.white38, size: 20),
-                      title: Text(text, style: GoogleFonts.inter(
-                        color: _sortType == s ? const Color(0xFF00D4AA) : Colors.white70,
-                        fontSize: 14, fontWeight: _sortType == s ? FontWeight.w700 : FontWeight.w400,
-                      )),
-                      trailing: _sortType == s ? const Icon(Icons.check, color: Color(0xFF00D4AA), size: 18) : null,
+                      leading: PhosphorIcon(icon,
+                          color: _sortType == s
+                              ? AppColors.deepBlue
+                              : AppColors.textTertiary,
+                          size: 20),
+                      title: Text(
+                        text,
+                        style: GoogleFonts.inter(
+                          color: _sortType == s
+                              ? AppColors.deepBlue
+                              : AppColors.textSecondary,
+                          fontSize: 14,
+                          fontWeight: _sortType == s
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
+                      trailing: _sortType == s
+                          ? PhosphorIcon(PhosphorIconsRegular.check,
+                              color: AppColors.deepBlue, size: 18)
+                          : null,
                       onTap: () {
                         setState(() => _sortType = s);
                         Navigator.pop(context);
@@ -451,20 +461,27 @@ class _HomeScreenState extends State<HomeScreen>
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFF12162B),
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF2A2F4A), width: 0.5),
+            border: Border.all(color: AppColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.sort_rounded, size: 14, color: Color(0xFF00D4AA)),
+              PhosphorIcon(PhosphorIconsRegular.funnelSimple,
+                  size: 14, color: AppColors.deepBlue),
               const SizedBox(width: 6),
-              Text(label, style: GoogleFonts.inter(
-                color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w500,
-              )),
+              Text(
+                label,
+                style: GoogleFonts.inter(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               const SizedBox(width: 4),
-              const Icon(Icons.keyboard_arrow_down, size: 14, color: Colors.white38),
+              PhosphorIcon(PhosphorIconsRegular.caretDown,
+                  size: 14, color: AppColors.textTertiary),
             ],
           ),
         ),

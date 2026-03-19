@@ -16,13 +16,22 @@ class DefaultFirebaseOptions {
       case TargetPlatform.macOS:
         return ios; // aynı plist kullan
       case TargetPlatform.android:
-        throw UnsupportedError('Android google-services.json gerekmektedir.');
+        return android;
       default:
         throw UnsupportedError(
           'Bu platform için FirebaseOptions tanımlanmadı: $defaultTargetPlatform',
         );
     }
   }
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyDg6jiNG5IKIAbS07z8b0qAcuyB0v3pQDc',
+    appId: '1:306838879846:android:35c95070a2de51641af7a7',
+    messagingSenderId: '306838879846',
+    projectId: 'halkaarz-fb398',
+    databaseURL: 'https://halkaarz-fb398-default-rtdb.europe-west1.firebasedatabase.app',
+    storageBucket: 'halkaarz-fb398.firebasestorage.app',
+  );
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyAXoksNncwpWk6bj1YGPJ1ez7kOXmt7sqc',

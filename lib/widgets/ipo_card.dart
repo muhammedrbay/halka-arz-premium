@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../models/ipo_model.dart';
 import '../screens/ipo_detail_screen.dart';
 import '../services/realtime_price_service.dart';
+import '../theme/app_colors.dart';
 
-/// IPO listesi kart widget'ı — gradient, glow efektleri
+/// IPO listesi kart widget'ı — sade, profesyonel, beyaz arka plan
 class IpoCard extends StatelessWidget {
   final IpoModel ipo;
 
@@ -13,13 +15,13 @@ class IpoCard extends StatelessWidget {
   Color get _statusColor {
     switch (ipo.durum) {
       case 'taslak':
-        return const Color(0xFFFFBE0B);
+        return const Color(0xFFF59E0B); // amber
       case 'arz':
-        return Colors.blue;
+        return AppColors.lightBlue;
       case 'islem':
-        return const Color(0xFF00B4D8);
+        return AppColors.deepBlue;
       default:
-        return Colors.white54;
+        return AppColors.textTertiary;
     }
   }
 
@@ -36,16 +38,16 @@ class IpoCard extends StatelessWidget {
     }
   }
 
-  IconData get _statusIcon {
+  PhosphorIconData get _statusIcon {
     switch (ipo.durum) {
       case 'taslak':
-        return Icons.edit_note_rounded;
+        return PhosphorIconsRegular.notepad;
       case 'arz':
-        return Icons.how_to_vote_rounded;
+        return PhosphorIconsRegular.handCoins;
       case 'islem':
-        return Icons.show_chart_rounded;
+        return PhosphorIconsRegular.chartLineUp;
       default:
-        return Icons.help_outline;
+        return PhosphorIconsRegular.question;
     }
   }
 
@@ -57,53 +59,36 @@ class IpoCard extends StatelessWidget {
         MaterialPageRoute(builder: (_) => IpoDetailScreen(ipo: ipo)),
       ),
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              const Color(0xFF1A1F38),
-              const Color(0xFF1A1F38).withValues(alpha: 0.8),
-            ],
-          ),
-          border: Border.all(
-            color: _statusColor.withValues(alpha: 0.15),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: _statusColor.withValues(alpha: 0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border, width: 1),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Üst satır: Şirket kodu + durum badge
+              // Üst satır: Şirket kodu + ad + durum badge
               Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
-                      vertical: 4,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: _statusColor.withValues(alpha: 0.15),
+                      color: AppColors.deepBlue,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       ipo.sirketKodu,
                       style: GoogleFonts.inter(
-                        color: _statusColor,
+                        color: Colors.white,
                         fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                        letterSpacing: 1,
+                        fontSize: 12,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ),
@@ -112,9 +97,9 @@ class IpoCard extends StatelessWidget {
                     child: Text(
                       ipo.sirketAdi,
                       style: GoogleFonts.inter(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
-                        fontSize: 14,
+                        fontSize: 13,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -125,16 +110,17 @@ class IpoCard extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: _statusColor.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(20),
+                      color: _statusColor.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: _statusColor.withValues(alpha: 0.3),
+                        color: _statusColor.withOpacity(0.2),
                       ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(_statusIcon, color: _statusColor, size: 12),
+                        PhosphorIcon(_statusIcon,
+                            color: _statusColor, size: 12),
                         const SizedBox(width: 4),
                         Text(
                           _statusText,
@@ -151,11 +137,11 @@ class IpoCard extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              // Alt satır: Fiyat, Lot dikey dizilim + sağda Katılım rozeti
+              // Orta: Fiyatlar
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Sol taraf: fiyat chip'leri
+                  // Sol taraf: fiyat bilgileri
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,52 +149,57 @@ class IpoCard extends StatelessWidget {
                         Row(
                           children: [
                             _buildInfoChip(
-                              Icons.monetization_on_outlined,
+                              PhosphorIconsRegular.currencyCircleDollar,
                               '₺${ipo.arzFiyati.toStringAsFixed(2)}',
                               'Arz Fiyatı',
                             ),
-                            if (ipo.durum == 'islem' && RealtimePriceService.getPrice(ipo.sirketKodu) != null) ...[
+                            if (ipo.durum == 'islem' &&
+                                RealtimePriceService.getPrice(
+                                        ipo.sirketKodu) !=
+                                    null) ...[
                               const SizedBox(width: 24),
                               _buildInfoChip(
-                                Icons.show_chart_rounded,
+                                PhosphorIconsRegular.chartLineUp,
                                 '₺${RealtimePriceService.getPrice(ipo.sirketKodu)!.toStringAsFixed(2)}',
                                 'Güncel Fiyat',
-                                color: const Color(0xFF00D4AA),
+                                color: AppColors.lightBlue,
                               ),
                             ],
                           ],
                         ),
                         const SizedBox(height: 12),
                         _buildInfoChip(
-                          Icons.inventory_2_outlined,
+                          PhosphorIconsRegular.chartBar,
                           '${_formatNumber(ipo.toplamLot)} Lot',
                           'Toplam',
                         ),
                       ],
                     ),
                   ),
-                  // Sağ taraf: Katılım rozeti (ortalanmış)
+                  // Sağ taraf: Katılım rozeti
                   if (ipo.katilimEndeksineUygun) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF00D4AA), Color(0xFF00B4D8)],
-                        ),
-                        borderRadius: BorderRadius.circular(8),
+                        color: AppColors.lightBlue.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                            color: AppColors.lightBlue.withOpacity(0.2)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.verified, color: Colors.white, size: 14),
+                          PhosphorIcon(PhosphorIconsFill.sealCheck,
+                              color: AppColors.lightBlue, size: 12),
                           const SizedBox(width: 4),
                           Text(
                             'Katılım',
                             style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                              color: AppColors.lightBlue,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -222,16 +213,13 @@ class IpoCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      color: Colors.white38,
-                      size: 12,
-                    ),
+                    PhosphorIcon(PhosphorIconsRegular.calendarBlank,
+                        color: AppColors.textTertiary, size: 12),
                     const SizedBox(width: 6),
                     Text(
                       ipo.tarih,
                       style: GoogleFonts.inter(
-                        color: Colors.white38,
+                        color: AppColors.textTertiary,
                         fontSize: 11,
                       ),
                     ),
@@ -245,18 +233,21 @@ class IpoCard extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoChip(IconData icon, String value, String label, {Color? color}) {
+  Widget _buildInfoChip(
+      PhosphorIconData icon, String value, String label,
+      {Color? color}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(icon, color: color ?? Colors.white54, size: 14),
+            PhosphorIcon(icon,
+                color: color ?? AppColors.textTertiary, size: 14),
             const SizedBox(width: 4),
             Text(
               value,
               style: GoogleFonts.inter(
-                color: color ?? Colors.white,
+                color: color ?? AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
                 fontSize: 13,
               ),
@@ -266,7 +257,8 @@ class IpoCard extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           label,
-          style: GoogleFonts.inter(color: Colors.white38, fontSize: 10),
+          style: GoogleFonts.inter(
+              color: AppColors.textTertiary, fontSize: 10),
         ),
       ],
     );

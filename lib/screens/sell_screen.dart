@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../models/portfolio_item.dart';
 import '../services/portfolio_service.dart';
+import '../theme/app_colors.dart';
 
 /// Satış ekranı — Manuel satış fiyatı girişi ve net kar hesabı
 class SellScreen extends StatefulWidget {
@@ -35,12 +37,12 @@ class _SellScreenState extends State<SellScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1F38),
+        backgroundColor: AppColors.background,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Satışı Onayla',
           style: GoogleFonts.inter(
-            color: Colors.white,
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -49,24 +51,24 @@ class _SellScreenState extends State<SellScreen> {
           '₺${_satisFiyati.toStringAsFixed(2)} fiyattan satmak istediğinize emin misiniz?\n\n'
           'Net ${_netKar >= 0 ? "Kar" : "Zarar"}: '
           '₺${_netKar.abs().toStringAsFixed(2)}',
-          style: GoogleFonts.inter(color: Colors.white70, fontSize: 14),
+          style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 14),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(
               'İptal',
-              style: GoogleFonts.inter(color: Colors.white54),
+              style: GoogleFonts.inter(color: AppColors.textTertiary),
             ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: _netKar >= 0
-                  ? const Color(0xFF00D4AA)
-                  : const Color(0xFFFF4757),
+              backgroundColor:
+                  _netKar >= 0 ? AppColors.profit : AppColors.loss,
+              elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
               ),
             ),
             child: Text(
@@ -95,11 +97,10 @@ class _SellScreenState extends State<SellScreen> {
               '₺${netKar.abs().toStringAsFixed(2)}',
               style: GoogleFonts.inter(fontWeight: FontWeight.w600),
             ),
-            backgroundColor:
-                netKar >= 0 ? const Color(0xFF00D4AA) : const Color(0xFFFF4757),
+            backgroundColor: AppColors.deepBlue,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
             ),
           ),
         );
@@ -119,16 +120,20 @@ class _SellScreenState extends State<SellScreen> {
     final item = widget.item;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.background,
         elevation: 0,
         title: Text(
           'Hisse Sat',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+          style: GoogleFonts.inter(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_rounded),
+          icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft,
+              color: AppColors.deepBlue),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -141,12 +146,9 @@ class _SellScreenState extends State<SellScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1F38),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFF2A2F4A),
-                  width: 0.5,
-                ),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 children: [
@@ -155,18 +157,18 @@ class _SellScreenState extends State<SellScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 6,
+                          vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF00D4AA).withValues(alpha: 0.15),
+                          color: AppColors.deepBlue,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           item.sirketKodu,
                           style: GoogleFonts.inter(
-                            color: const Color(0xFF00D4AA),
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
                           ),
                         ),
                       ),
@@ -175,18 +177,22 @@ class _SellScreenState extends State<SellScreen> {
                         child: Text(
                           item.sirketAdi,
                           style: GoogleFonts.inter(
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                             fontWeight: FontWeight.w600,
+                            fontSize: 14,
                           ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
-                  _buildRow('Alış Fiyatı', '₺${item.arzFiyati.toStringAsFixed(2)}'),
-                  _buildRow('Toplam Lot', '${item.toplamLot} (${item.hesapSayisi} hesap × ${item.lotSayisi} lot)'),
+                  _buildRow('Alış Fiyatı',
+                      '₺${item.arzFiyati.toStringAsFixed(2)}'),
+                  _buildRow('Toplam Lot',
+                      '${item.toplamLot} (${item.hesapSayisi} hesap × ${item.lotSayisi} lot)'),
                   _buildRow('Toplam Hisse', '${item.toplamHisse} adet'),
-                  _buildRow('Toplam Maliyet', '₺${item.toplamMaliyet.toStringAsFixed(2)}'),
+                  _buildRow('Toplam Maliyet',
+                      '₺${item.toplamMaliyet.toStringAsFixed(2)}'),
                 ],
               ),
             ),
@@ -197,7 +203,7 @@ class _SellScreenState extends State<SellScreen> {
             Text(
               'Satış Fiyatı',
               style: GoogleFonts.inter(
-                color: Colors.white70,
+                color: AppColors.deepBlue,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -205,42 +211,46 @@ class _SellScreenState extends State<SellScreen> {
             const SizedBox(height: 4),
             Text(
               'Hisse başına satış fiyatını girin',
-              style: GoogleFonts.inter(color: Colors.white38, fontSize: 12),
+              style: GoogleFonts.inter(
+                  color: AppColors.textTertiary, fontSize: 11),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _fiyatController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               style: GoogleFonts.inter(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
               ),
               decoration: InputDecoration(
                 hintText: '0.00',
                 hintStyle: GoogleFonts.inter(
-                  color: Colors.white24,
+                  color: AppColors.textTertiary,
                   fontSize: 22,
                 ),
                 filled: true,
-                fillColor: const Color(0xFF1A1F38),
+                fillColor: AppColors.surface,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF2A2F4A)),
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF2A2F4A)),
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF00D4AA), width: 1.5),
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: const BorderSide(
+                      color: AppColors.deepBlue, width: 1.5),
                 ),
-                prefixText: '₺ ',
-                prefixStyle: GoogleFonts.inter(
-                  color: const Color(0xFF00D4AA),
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: PhosphorIcon(
+                      PhosphorIconsRegular.currencyCircleDollar,
+                      color: AppColors.deepBlue,
+                      size: 22),
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -257,23 +267,13 @@ class _SellScreenState extends State<SellScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: _netKar >= 0
-                        ? [
-                            const Color(0xFF00D4AA).withValues(alpha: 0.1),
-                            const Color(0xFF00D4AA).withValues(alpha: 0.05),
-                          ]
-                        : [
-                            const Color(0xFFFF4757).withValues(alpha: 0.1),
-                            const Color(0xFFFF4757).withValues(alpha: 0.05),
-                          ],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
+                  color: (_netKar >= 0 ? AppColors.profit : AppColors.loss)
+                      .withOpacity(0.06),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: (_netKar >= 0
-                            ? const Color(0xFF00D4AA)
-                            : const Color(0xFFFF4757))
-                        .withValues(alpha: 0.3),
+                    color:
+                        (_netKar >= 0 ? AppColors.profit : AppColors.loss)
+                            .withOpacity(0.2),
                   ),
                 ),
                 child: Column(
@@ -281,10 +281,10 @@ class _SellScreenState extends State<SellScreen> {
                     Text(
                       _netKar >= 0 ? 'NET KAR' : 'NET ZARAR',
                       style: GoogleFonts.inter(
-                        color: Colors.white54,
-                        fontSize: 12,
+                        color: AppColors.textTertiary,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 2,
+                        letterSpacing: 1,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -292,8 +292,8 @@ class _SellScreenState extends State<SellScreen> {
                       '${_netKar >= 0 ? '+' : ''}₺${_netKar.toStringAsFixed(2)}',
                       style: GoogleFonts.inter(
                         color: _netKar >= 0
-                            ? const Color(0xFF00D4AA)
-                            : const Color(0xFFFF4757),
+                            ? AppColors.profit
+                            : AppColors.loss,
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
                       ),
@@ -302,9 +302,10 @@ class _SellScreenState extends State<SellScreen> {
                     Text(
                       '${_netKarYuzde >= 0 ? '+' : ''}%${_netKarYuzde.toStringAsFixed(2)}',
                       style: GoogleFonts.inter(
-                        color: _netKar >= 0
-                            ? const Color(0xFF00D4AA).withValues(alpha: 0.7)
-                            : const Color(0xFFFF4757).withValues(alpha: 0.7),
+                        color: (_netKar >= 0
+                                ? AppColors.profit
+                                : AppColors.loss)
+                            .withOpacity(0.7),
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
@@ -320,7 +321,8 @@ class _SellScreenState extends State<SellScreen> {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: _satisFiyati > 0 ? _sat : null,
-                icon: const Icon(Icons.sell_outlined),
+                icon: PhosphorIcon(PhosphorIconsRegular.tag,
+                    color: Colors.white, size: 20),
                 label: Text(
                   'Satışı Tamamla',
                   style: GoogleFonts.inter(
@@ -329,14 +331,12 @@ class _SellScreenState extends State<SellScreen> {
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _netKar >= 0
-                      ? const Color(0xFF00D4AA)
-                      : const Color(0xFFFF4757),
+                  backgroundColor: AppColors.deepBlue,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.white12,
+                  disabledBackgroundColor: AppColors.border,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   elevation: 0,
                 ),
@@ -356,13 +356,14 @@ class _SellScreenState extends State<SellScreen> {
         children: [
           Text(
             label,
-            style: GoogleFonts.inter(color: Colors.white54, fontSize: 13),
+            style: GoogleFonts.inter(
+                color: AppColors.textSecondary, fontSize: 13),
           ),
           Flexible(
             child: Text(
               value,
               style: GoogleFonts.inter(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),

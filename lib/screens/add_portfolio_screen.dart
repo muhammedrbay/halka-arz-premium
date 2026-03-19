@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../models/ipo_model.dart';
 import '../models/portfolio_item.dart';
 import '../services/portfolio_service.dart';
+import '../theme/app_colors.dart';
 
 /// Portföye halka arz ekleme ekranı — çoklu hesap desteği
 class AddPortfolioScreen extends StatefulWidget {
@@ -50,31 +52,35 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
             '${widget.ipo.sirketAdi} portföye eklendi!',
             style: GoogleFonts.inter(fontWeight: FontWeight.w600),
           ),
-          backgroundColor: const Color(0xFF00D4AA),
+          backgroundColor: AppColors.deepBlue,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(8),
           ),
         ),
       );
       Navigator.pop(context);
-      Navigator.pop(context); // Detay sayfasını da kapat
+      Navigator.pop(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.background,
         elevation: 0,
         title: Text(
           'Portföye Ekle',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+          style: GoogleFonts.inter(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_rounded),
+          icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft,
+              color: AppColors.deepBlue),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -87,29 +93,22 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    const Color(0xFF00D4AA).withValues(alpha: 0.1),
-                    const Color(0xFF00B4D8).withValues(alpha: 0.05),
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFF00D4AA).withValues(alpha: 0.2),
-                ),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF00D4AA).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
+                      color: AppColors.deepBlue.withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       widget.ipo.sirketKodu,
                       style: GoogleFonts.inter(
-                        color: const Color(0xFF00D4AA),
+                        color: AppColors.deepBlue,
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
                       ),
@@ -123,7 +122,7 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
                         Text(
                           widget.ipo.sirketAdi,
                           style: GoogleFonts.inter(
-                            color: Colors.white,
+                            color: AppColors.textPrimary,
                             fontWeight: FontWeight.w600,
                             fontSize: 14,
                           ),
@@ -132,7 +131,7 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
                         Text(
                           'Arz Fiyatı: ₺${widget.ipo.arzFiyati.toStringAsFixed(2)}',
                           style: GoogleFonts.inter(
-                            color: Colors.white54,
+                            color: AppColors.textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -145,11 +144,11 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
 
             const SizedBox(height: 24),
 
-            // Kaç farklı hesaptan katıldınız?
+            // Hesap sayısı
             Text(
               'Kaç farklı hesaptan katıldınız?',
               style: GoogleFonts.inter(
-                color: const Color(0xFFFFBE0B),
+                color: AppColors.deepBlue,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
@@ -157,12 +156,13 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
             const SizedBox(height: 4),
             Text(
               'Toplam lot hesabında hesap sayısı × lot olarak hesaplanır',
-              style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+              style: GoogleFonts.inter(
+                  color: AppColors.textTertiary, fontSize: 11),
             ),
             const SizedBox(height: 10),
             _buildNumberInput(
               controller: _hesapController,
-              icon: Icons.account_balance_outlined,
+              icon: PhosphorIconsRegular.buildings,
               label: 'Hesap Sayısı',
               hint: 'Örn: 4',
             ),
@@ -173,7 +173,7 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
             Text(
               'Her hesaptan aldığınız lot sayısı',
               style: GoogleFonts.inter(
-                color: Colors.white70,
+                color: AppColors.textSecondary,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
@@ -181,7 +181,7 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
             const SizedBox(height: 10),
             _buildNumberInput(
               controller: _lotController,
-              icon: Icons.inventory_2_outlined,
+              icon: PhosphorIconsRegular.package,
               label: 'Lot Sayısı',
               hint: 'Örn: 1',
             ),
@@ -192,28 +192,22 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF1A1F38),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFF2A2F4A),
-                  width: 0.5,
-                ),
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
               ),
               child: Column(
                 children: [
                   _buildSummaryRow('Hesap Sayısı', '$_hesap adet'),
                   _buildSummaryRow('Lot / Hesap', '$_lot lot'),
-                  const Divider(color: Color(0xFF2A2F4A), height: 24),
-                  _buildSummaryRow(
-                    'Toplam Lot',
-                    '$_toplamLot lot',
-                    highlight: true,
-                  ),
+                  Divider(color: AppColors.border, height: 24),
+                  _buildSummaryRow('Toplam Lot', '$_toplamLot lot',
+                      highlight: true),
                   _buildSummaryRow(
                     'Toplam Maliyet',
                     '₺${_toplamMaliyet.toStringAsFixed(2)}',
                     highlight: true,
-                    color: const Color(0xFF00B4D8),
+                    color: AppColors.lightBlue,
                   ),
                 ],
               ),
@@ -226,7 +220,8 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: _ekle,
-                icon: const Icon(Icons.check_circle_outline_rounded),
+                icon: PhosphorIcon(PhosphorIconsRegular.checkCircle,
+                    color: Colors.white, size: 20),
                 label: Text(
                   'Portföye Ekle',
                   style: GoogleFonts.inter(
@@ -235,11 +230,11 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00D4AA),
+                  backgroundColor: AppColors.deepBlue,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   elevation: 0,
                 ),
@@ -253,7 +248,7 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
 
   Widget _buildNumberInput({
     required TextEditingController controller,
-    required IconData icon,
+    required PhosphorIconData icon,
     required String label,
     required String hint,
   }) {
@@ -261,32 +256,34 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
       controller: controller,
       keyboardType: TextInputType.number,
       style: GoogleFonts.inter(
-        color: Colors.white,
+        color: AppColors.textPrimary,
         fontSize: 18,
         fontWeight: FontWeight.w700,
       ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.inter(color: Colors.white24),
+        hintStyle: GoogleFonts.inter(color: AppColors.textTertiary),
         filled: true,
-        fillColor: const Color(0xFF1A1F38),
+        fillColor: AppColors.surface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2A2F4A)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2A2F4A)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF00D4AA), width: 1.5),
+          borderRadius: BorderRadius.circular(10),
+          borderSide:
+              const BorderSide(color: AppColors.deepBlue, width: 1.5),
         ),
-        prefixIcon: Icon(icon, color: const Color(0xFF00D4AA)),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
+        prefixIcon: Padding(
+          padding: const EdgeInsets.all(12),
+          child: PhosphorIcon(icon, color: AppColors.deepBlue, size: 22),
         ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
       onChanged: (_) => setState(() {}),
     );
@@ -306,14 +303,15 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
           Text(
             label,
             style: GoogleFonts.inter(
-              color: Colors.white54,
-              fontSize: 13,
-            ),
+                color: AppColors.textSecondary, fontSize: 13),
           ),
           Text(
             value,
             style: GoogleFonts.inter(
-              color: color ?? (highlight ? Colors.white : Colors.white70),
+              color: color ??
+                  (highlight
+                      ? AppColors.textPrimary
+                      : AppColors.textSecondary),
               fontSize: highlight ? 15 : 13,
               fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
             ),

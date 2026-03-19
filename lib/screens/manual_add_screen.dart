@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../models/portfolio_item.dart';
 import '../services/portfolio_service.dart';
 import '../services/ipo_service.dart';
 import '../services/historical_ipo_service.dart';
+import '../theme/app_colors.dart';
 
 /// Manuel portföy ekleme — Kullanıcı şirket kodu, adı, fiyat girer
 class ManualAddScreen extends StatefulWidget {
@@ -97,10 +99,10 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
             '${item.sirketAdi} portföye eklendi!',
             style: GoogleFonts.inter(fontWeight: FontWeight.w600),
           ),
-          backgroundColor: const Color(0xFF00D4AA),
+          backgroundColor: AppColors.deepBlue,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(8),
           ),
         ),
       );
@@ -111,16 +113,20 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: AppColors.background,
         elevation: 0,
         title: Text(
           'Manuel Portföy Ekle',
-          style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+          style: GoogleFonts.inter(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_rounded),
+          icon: PhosphorIcon(PhosphorIconsRegular.arrowLeft,
+              color: AppColors.deepBlue),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -133,8 +139,8 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
             children: [
               // Şirket Kodu (Autocomplete)
               _buildLabel(
-                'Şirket Kodu (Arama Eklendi)',
-                Icons.business_rounded,
+                'Şirket Kodu',
+                PhosphorIconsRegular.buildings,
               ),
               const SizedBox(height: 8),
               Autocomplete<Map<String, dynamic>>(
@@ -145,8 +151,8 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                   final query = textEditingValue.text.toLowerCase();
                   return _allIpoData.where((ipo) {
                     return ipo['kod'].toString().toLowerCase().contains(
-                          query,
-                        ) ||
+                              query,
+                            ) ||
                         ipo['ad'].toString().toLowerCase().contains(query);
                   });
                 },
@@ -158,43 +164,34 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                       selection['arzFiyati'] > 0) {
                     _fiyatController.text = selection['arzFiyati'].toString();
                   }
-                  setState(() {}); // Detayları güncelle
+                  setState(() {});
                 },
                 fieldViewBuilder:
                     (context, controller, focusNode, onEditingComplete) {
-                      // Bizim kendi kodController'ımız yerine, Autocomplete'in içsel controller'ını baz alıyoruz
-                      // ama _kodController içerisine de kopyalıyoruz
-                      controller.addListener(() {
-                        _kodController.text = controller.text;
-                      });
-                      return _buildTextField(
-                        controller: controller,
-                        focusNode: focusNode,
-                        hint: 'Aramak için yazın (Örn: THYAO)',
-                        validator: (v) => (v == null || v.trim().isEmpty)
-                            ? 'Zorunlu alan'
-                            : null,
-                      );
-                    },
+                  controller.addListener(() {
+                    _kodController.text = controller.text;
+                  });
+                  return _buildTextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    hint: 'Aramak için yazın (Örn: THYAO)',
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'Zorunlu alan'
+                        : null,
+                  );
+                },
                 optionsViewBuilder: (context, onSelected, options) {
                   return Align(
                     alignment: Alignment.topLeft,
                     child: Material(
-                      elevation: 8,
+                      elevation: 0,
                       color: Colors.transparent,
                       child: Container(
-                        margin: const EdgeInsets.only(top: 8, right: 32),
+                        margin: const EdgeInsets.only(top: 4, right: 32),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1A1F38),
+                          color: AppColors.background,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF2A2F4A)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.5),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                          border: Border.all(color: AppColors.border),
                         ),
                         constraints: const BoxConstraints(maxHeight: 250),
                         child: ListView.builder(
@@ -214,19 +211,19 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                                   children: [
                                     Container(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
+                                        horizontal: 8,
+                                        vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: const Color(
-                                          0xFF00D4AA,
-                                        ).withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(4),
+                                        color: AppColors.deepBlue
+                                            .withOpacity(0.06),
+                                        borderRadius:
+                                            BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         option['kod'],
                                         style: GoogleFonts.inter(
-                                          color: const Color(0xFF00D4AA),
+                                          color: AppColors.deepBlue,
                                           fontWeight: FontWeight.w700,
                                           fontSize: 12,
                                         ),
@@ -237,7 +234,7 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                                       child: Text(
                                         option['ad'],
                                         style: GoogleFonts.inter(
-                                          color: Colors.white70,
+                                          color: AppColors.textSecondary,
                                           fontSize: 13,
                                           fontWeight: FontWeight.w500,
                                         ),
@@ -259,7 +256,7 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
               const SizedBox(height: 20),
 
               // Şirket Adı
-              _buildLabel('Şirket Adı', Icons.badge_outlined),
+              _buildLabel('Şirket Adı', PhosphorIconsRegular.identificationBadge),
               const SizedBox(height: 8),
               _buildTextField(
                 controller: _adController,
@@ -273,7 +270,7 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
               // Arz Fiyatı
               _buildLabel(
                 'Arz / Alış Fiyatı (₺)',
-                Icons.monetization_on_outlined,
+                PhosphorIconsRegular.currencyCircleDollar,
               ),
               const SizedBox(height: 8),
               _buildTextField(
@@ -301,7 +298,7 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                       children: [
                         _buildLabel(
                           'Hesap Sayısı',
-                          Icons.account_balance_outlined,
+                          PhosphorIconsRegular.buildings,
                         ),
                         const SizedBox(height: 8),
                         _buildTextField(
@@ -317,7 +314,8 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildLabel('Lot / Hesap', Icons.inventory_2_outlined),
+                        _buildLabel(
+                            'Lot / Hesap', PhosphorIconsRegular.package),
                         const SizedBox(height: 8),
                         _buildTextField(
                           controller: _lotController,
@@ -337,21 +335,22 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1A1F38),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFF2A2F4A),
-                    width: 0.5,
-                  ),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: Column(
                   children: [
-                    _buildSummaryRow('Toplam Lot', '$_toplamLot lot'),
-                    const Divider(color: Color(0xFF2A2F4A), height: 20),
+                    _buildSummaryRow('Hesap Sayısı', '$_hesap adet'),
+                    _buildSummaryRow('Lot / Hesap', '$_lot lot'),
+                    Divider(color: AppColors.border, height: 24),
+                    _buildSummaryRow('Toplam Lot', '$_toplamLot lot',
+                        highlight: true),
                     _buildSummaryRow(
                       'Toplam Maliyet',
                       '₺${_toplamMaliyet.toStringAsFixed(2)}',
                       highlight: true,
+                      color: AppColors.lightBlue,
                     ),
                   ],
                 ),
@@ -364,7 +363,8 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: _ekle,
-                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  icon: PhosphorIcon(PhosphorIconsRegular.checkCircle,
+                      color: Colors.white, size: 20),
                   label: Text(
                     'Portföye Ekle',
                     style: GoogleFonts.inter(
@@ -373,11 +373,11 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF00D4AA),
+                    backgroundColor: AppColors.deepBlue,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(10),
                     ),
                     elevation: 0,
                   ),
@@ -390,15 +390,15 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
     );
   }
 
-  Widget _buildLabel(String text, IconData icon) {
+  Widget _buildLabel(String text, PhosphorIconData icon) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF00D4AA), size: 16),
+        PhosphorIcon(icon, color: AppColors.deepBlue, size: 16),
         const SizedBox(width: 6),
         Text(
           text,
           style: GoogleFonts.inter(
-            color: Colors.white70,
+            color: AppColors.textSecondary,
             fontSize: 13,
             fontWeight: FontWeight.w600,
           ),
@@ -420,30 +420,31 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
       keyboardType: keyboardType,
       validator: validator,
       style: GoogleFonts.inter(
-        color: Colors.white,
+        color: AppColors.textPrimary,
         fontSize: 16,
         fontWeight: FontWeight.w600,
       ),
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.inter(color: Colors.white24),
+        hintStyle: GoogleFonts.inter(color: AppColors.textTertiary),
         filled: true,
-        fillColor: const Color(0xFF1A1F38),
+        fillColor: AppColors.surface,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2A2F4A)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2A2F4A)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF00D4AA), width: 1.5),
+          borderRadius: BorderRadius.circular(10),
+          borderSide:
+              const BorderSide(color: AppColors.deepBlue, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFFF4757)),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: AppColors.loss),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
@@ -458,6 +459,7 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
     String label,
     String value, {
     bool highlight = false,
+    Color? color,
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -466,12 +468,16 @@ class _ManualAddScreenState extends State<ManualAddScreen> {
         children: [
           Text(
             label,
-            style: GoogleFonts.inter(color: Colors.white54, fontSize: 13),
+            style: GoogleFonts.inter(
+                color: AppColors.textSecondary, fontSize: 13),
           ),
           Text(
             value,
             style: GoogleFonts.inter(
-              color: highlight ? const Color(0xFF00B4D8) : Colors.white70,
+              color: color ??
+                  (highlight
+                      ? AppColors.textPrimary
+                      : AppColors.textSecondary),
               fontSize: highlight ? 15 : 13,
               fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
             ),

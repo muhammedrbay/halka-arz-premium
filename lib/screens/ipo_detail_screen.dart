@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import '../models/ipo_model.dart';
+import '../theme/app_colors.dart';
 import 'add_portfolio_screen.dart';
 
-/// IPO Detay Sayfası — Hesaplayıcı ve tüm detay bilgileri
+/// IPO Detay Sayfası — sade, profesyonel, beyaz arka plan
 class IpoDetailScreen extends StatefulWidget {
   final IpoModel ipo;
 
@@ -37,16 +39,20 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
     final ipo = widget.ipo;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E21),
+      backgroundColor: AppColors.background,
       body: CustomScrollView(
         slivers: [
           // AppBar
           SliverAppBar(
-            expandedHeight: 140,
+            expandedHeight: 120,
             pinned: true,
-            backgroundColor: const Color(0xFF0A0E21),
+            backgroundColor: AppColors.background,
+            surfaceTintColor: AppColors.background,
             leading: IconButton(
-              icon: const Icon(Icons.arrow_back_ios_rounded),
+              icon: PhosphorIcon(
+                PhosphorIconsRegular.arrowLeft,
+                color: AppColors.deepBlue,
+              ),
               onPressed: () => Navigator.pop(context),
             ),
             flexibleSpace: FlexibleSpaceBar(
@@ -55,20 +61,11 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                 style: GoogleFonts.inter(
                   fontWeight: FontWeight.w700,
                   fontSize: 18,
+                  color: AppColors.textPrimary,
                 ),
               ),
               background: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      const Color(0xFF00D4AA).withValues(alpha: 0.2),
-                      const Color(0xFF00B4D8).withValues(alpha: 0.1),
-                      const Color(0xFF0A0E21),
-                    ],
-                  ),
-                ),
+                color: AppColors.background,
               ),
             ),
           ),
@@ -85,23 +82,15 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                   _buildInfoCard([
                     _buildInfoRow('Şirket Adı', ipo.sirketAdi),
                     _buildInfoRow(
-                      'Arz Fiyatı',
-                      '₺${ipo.arzFiyati.toStringAsFixed(2)}',
-                    ),
+                        'Arz Fiyatı', '₺${ipo.arzFiyati.toStringAsFixed(2)}'),
                     _buildInfoRow(
-                      'Toplam Lot',
-                      '${_formatNumber(ipo.toplamLot)} Lot',
-                    ),
+                        'Toplam Lot', '${_formatNumber(ipo.toplamLot)} Lot'),
                     _buildInfoRow('Dağıtım Şekli', ipo.dagitimSekli),
                     _buildInfoRow('Konsorsiyum Lideri', ipo.konsorsiyumLideri),
                     _buildInfoRow(
-                      'Pazar',
-                      ipo.pazar.isEmpty ? 'Belirtilmedi' : ipo.pazar,
-                    ),
-                    _buildInfoRow(
-                      'Katılım Endeksine Uygun',
-                      ipo.katilimEndeksineUygun ? '✅ Evet' : '❌ Hayır',
-                    ),
+                        'Pazar', ipo.pazar.isEmpty ? 'Belirtilmedi' : ipo.pazar),
+                    _buildInfoRow('Katılım Endeksine Uygun',
+                        ipo.katilimEndeksineUygun ? 'Evet' : 'Hayır'),
                   ]),
 
                   const SizedBox(height: 20),
@@ -110,7 +99,8 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                   _buildSectionTitle('Tarihler'),
                   const SizedBox(height: 12),
                   _buildInfoCard([
-                    _buildInfoRow('Halka Arz Tarihi', ipo.tarih.isEmpty ? 'Belirtilmedi' : ipo.tarih),
+                    _buildInfoRow('Halka Arz Tarihi',
+                        ipo.tarih.isEmpty ? 'Belirtilmedi' : ipo.tarih),
                     _buildInfoRow(
                       'Bist İlk İşlem',
                       ipo.bistIlkIslemTarihi.isEmpty
@@ -131,7 +121,7 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                     const SizedBox(height: 20),
                   ],
 
-                  // İşlem gören hisseler için açıklama
+                  // Şirket Açıklaması
                   if (ipo.durum == 'islem' &&
                       ipo.sirketAciklama.isNotEmpty) ...[
                     _buildSectionTitle('Şirket Açıklaması'),
@@ -139,19 +129,23 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1A1F38),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFF2A2F4A), width: 0.5),
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.border),
                       ),
                       child: Text(
                         ipo.sirketAciklama,
-                        style: GoogleFonts.inter(color: Colors.white70, fontSize: 13, height: 1.5),
+                        style: GoogleFonts.inter(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                          height: 1.5,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
                   ],
 
-                  // ---- Tahmini Lot Hesaplayıcı ----
+                  // Tahmini Lot Hesaplayıcı
                   _buildSectionTitle('Tahmini Lot Hesaplayıcı'),
                   const SizedBox(height: 12),
                   _buildCalculatorCard(ipo),
@@ -163,12 +157,12 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
 
                   const SizedBox(height: 24),
 
-                  // Yasal Uyarı / Gecikme Notu
+                  // Yasal Uyarı
                   Center(
                     child: Text(
                       'Piyasa kuralları gereği veriler 15-20 dakika gecikmeli sağlanmaktadır.',
                       style: GoogleFonts.inter(
-                        color: Colors.white38,
+                        color: AppColors.textTertiary,
                         fontSize: 11,
                       ),
                       textAlign: TextAlign.center,
@@ -187,22 +181,23 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
 
   Widget _buildSectionTitle(String title) {
     return Text(
-      title,
+      title.toUpperCase(),
       style: GoogleFonts.inter(
-        color: const Color(0xFF00D4AA),
-        fontSize: 16,
+        color: AppColors.textTertiary,
+        fontSize: 11,
         fontWeight: FontWeight.w700,
+        letterSpacing: 0.5,
       ),
     );
   }
 
   Widget _buildInfoCard(List<Widget> children) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1F38),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF2A2F4A), width: 0.5),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(children: children),
     );
@@ -216,13 +211,13 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
         children: [
           Text(
             label,
-            style: GoogleFonts.inter(color: Colors.white54, fontSize: 13),
+            style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 13),
           ),
           Flexible(
             child: Text(
               value,
               style: GoogleFonts.inter(
-                color: Colors.white,
+                color: AppColors.textPrimary,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -234,27 +229,21 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
     );
   }
 
-  // _buildFonKullanimCard kaldırıldı (artık fonKullanimYeri verisi çekilmiyor)
-
   Widget _buildCalculatorCard(IpoModel ipo) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1F38),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFF00D4AA).withValues(alpha: 0.2),
-          width: 1,
-        ),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Input
           Text(
             'Tahmini Katılımcı Sayısı',
             style: GoogleFonts.inter(
-              color: Colors.white70,
+              color: AppColors.textSecondary,
               fontSize: 13,
               fontWeight: FontWeight.w500,
             ),
@@ -267,30 +256,37 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                   controller: _katilimciController,
                   keyboardType: TextInputType.number,
                   style: GoogleFonts.inter(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Örn: 150000',
                     hintStyle: GoogleFonts.inter(
-                      color: Colors.white24,
+                      color: AppColors.textTertiary,
                       fontSize: 14,
                     ),
                     filled: true,
-                    fillColor: const Color(0xFF12162B),
+                    fillColor: AppColors.background,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                      borderSide: const BorderSide(
+                          color: AppColors.deepBlue, width: 1.5),
                     ),
                     contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.people_outline,
-                      color: Color(0xFF00D4AA),
-                      size: 20,
+                        horizontal: 14, vertical: 12),
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: PhosphorIcon(PhosphorIconsRegular.users,
+                          color: AppColors.deepBlue, size: 20),
                     ),
                   ),
                   onChanged: (_) => _hesapla(),
@@ -300,14 +296,13 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
               ElevatedButton(
                 onPressed: _hesapla,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF00D4AA),
+                  backgroundColor: AppColors.deepBlue,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
+                  elevation: 0,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
                 child: Text(
@@ -324,10 +319,10 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFF00D4AA).withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
+                color: AppColors.deepBlue.withOpacity(0.04),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: const Color(0xFF00D4AA).withValues(alpha: 0.2),
+                  color: AppColors.deepBlue.withOpacity(0.1),
                 ),
               ),
               child: Row(
@@ -338,15 +333,13 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                         Text(
                           'Tahmini Lot',
                           style: GoogleFonts.inter(
-                            color: Colors.white54,
-                            fontSize: 11,
-                          ),
+                              color: AppColors.textSecondary, fontSize: 11),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           _tahminiLot.toStringAsFixed(2),
                           style: GoogleFonts.inter(
-                            color: const Color(0xFF00D4AA),
+                            color: AppColors.deepBlue,
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
@@ -354,22 +347,21 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                       ],
                     ),
                   ),
-                  Container(width: 1, height: 40, color: Colors.white12),
+                  Container(
+                      width: 1, height: 40, color: AppColors.border),
                   Expanded(
                     child: Column(
                       children: [
                         Text(
                           'Gerekli Tutar',
                           style: GoogleFonts.inter(
-                            color: Colors.white54,
-                            fontSize: 11,
-                          ),
+                              color: AppColors.textSecondary, fontSize: 11),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           '₺${_formatCurrency(_tahminiTutar)}',
                           style: GoogleFonts.inter(
-                            color: const Color(0xFF00B4D8),
+                            color: AppColors.lightBlue,
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
@@ -382,27 +374,25 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
             ),
           ],
 
-          // Kişi Başı Lot Bilgisi
+          // Kişi Başı Lot
           if (ipo.kisiBashiLot.isNotEmpty) ...[
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF12162B),
-                borderRadius: BorderRadius.circular(10),
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
-                  const Icon(
-                    Icons.person_rounded,
-                    color: Color(0xFFFFBE0B),
-                    size: 16,
-                  ),
+                  PhosphorIcon(PhosphorIconsRegular.user,
+                      color: AppColors.deepBlue, size: 16),
                   const SizedBox(width: 6),
                   Text(
                     'Kişi Başı Lot: ',
                     style: GoogleFonts.inter(
-                      color: Color(0xFFFFBE0B),
+                      color: AppColors.deepBlue,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -410,7 +400,7 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
                   Text(
                     ipo.kisiBashiLot,
                     style: GoogleFonts.inter(
-                      color: Colors.white70,
+                      color: AppColors.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                     ),
@@ -424,8 +414,6 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
     );
   }
 
-  // _buildKisiBasiLotCard kaldırıldı (sonKatilimciSayilari artık yok)
-
   Widget _buildAddToPortfolioButton(IpoModel ipo) {
     return SizedBox(
       width: double.infinity,
@@ -436,19 +424,20 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
             MaterialPageRoute(builder: (_) => AddPortfolioScreen(ipo: ipo)),
           );
         },
-        icon: const Icon(Icons.add_circle_outline_rounded),
+        icon: PhosphorIcon(PhosphorIconsRegular.plusCircle,
+            color: Colors.white, size: 20),
         label: Text(
           'Portföye Ekle',
           style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 15),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF00D4AA),
+          backgroundColor: AppColors.deepBlue,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
           elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
     );
@@ -474,50 +463,42 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
     return amount.toStringAsFixed(2);
   }
 
-  String _formatDate(String dateStr) {
-    try {
-      final dt = DateTime.parse(dateStr);
-      return '${dt.day}.${dt.month.toString().padLeft(2, '0')}.${dt.year}';
-    } catch (_) {
-      return dateStr;
-    }
-  }
-
   // ── Fon Kullanım Yeri — renkli bar + legend ───────────────────
   static const _fonColors = [
-    Color(0xFF00D4AA), // yeşil
-    Color(0xFF00B4D8), // mavi
-    Color(0xFFFFBE0B), // sarı
-    Color(0xFFFF6B6B), // kırmızı
-    Color(0xFF845EC2), // mor
-    Color(0xFFFF9671), // turuncu
-    Color(0xFF4ECDC4), // turkuaz
-    Color(0xFFD65DB1), // pembe
+    AppColors.deepBlue,
+    AppColors.lightBlue,
+    Color(0xFF64748B), // slate
+    Color(0xFF94A3B8), // lighter slate
+    Color(0xFF334155), // darker
+    Color(0xFF475569),
+    Color(0xFF1E293B),
+    Color(0xFF0F172A),
   ];
 
   Widget _buildFonKullanimCard(List<Map<String, dynamic>> items) {
-    final total = items.fold<int>(0, (s, e) => s + ((e['yuzde'] as int?) ?? 0));
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1F38),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF2A2F4A), width: 0.5),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Renkli bar
           ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(4),
             child: SizedBox(
-              height: 14,
+              height: 8,
               child: Row(
                 children: [
                   for (int i = 0; i < items.length; i++)
                     Expanded(
-                      flex: ((items[i]['yuzde'] as int?) ?? 0).clamp(1, 100),
-                      child: Container(color: _fonColors[i % _fonColors.length]),
+                      flex:
+                          ((items[i]['yuzde'] as int?) ?? 0).clamp(1, 100),
+                      child: Container(
+                          color: _fonColors[i % _fonColors.length]),
                     ),
                 ],
               ),
@@ -531,24 +512,29 @@ class _IpoDetailScreenState extends State<IpoDetailScreen> {
               child: Row(
                 children: [
                   Container(
-                    width: 10, height: 10,
+                    width: 8,
+                    height: 8,
                     decoration: BoxDecoration(
                       color: _fonColors[i % _fonColors.length],
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       items[i]['aciklama'] ?? '',
-                      style: GoogleFonts.inter(color: Colors.white70, fontSize: 12),
+                      style: GoogleFonts.inter(
+                          color: AppColors.textSecondary, fontSize: 12),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Text(
-                    items[i]['gorunen_yuzde'] ?? '%${items[i]['yuzde'] ?? 0}',
+                    items[i]['gorunen_yuzde'] ??
+                        '%${items[i]['yuzde'] ?? 0}',
                     style: GoogleFonts.inter(
-                      color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12,
+                      color: AppColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
                     ),
                   ),
                 ],

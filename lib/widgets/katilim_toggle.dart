@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+import '../theme/app_colors.dart';
 
 /// Büyük, belirgin Katılım Endeksi filtre toggle switch'i
 class KatilimToggle extends StatelessWidget {
@@ -19,40 +21,29 @@ class KatilimToggle extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: value
-              ? [
-                  const Color(0xFF00D4AA).withValues(alpha: 0.15),
-                  const Color(0xFF00B4D8).withValues(alpha: 0.1),
-                ]
-              : [
-                  const Color(0xFF1A1F38),
-                  const Color(0xFF1A1F38).withValues(alpha: 0.8),
-                ],
-        ),
+        color: value
+            ? AppColors.lightBlue.withOpacity(0.06)
+            : AppColors.surface,
         border: Border.all(
           color: value
-              ? const Color(0xFF00D4AA).withValues(alpha: 0.3)
-              : const Color(0xFF2A2F4A),
+              ? AppColors.lightBlue.withOpacity(0.3)
+              : AppColors.border,
           width: 1,
         ),
       ),
       child: Row(
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
+          Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: value
-                  ? const Color(0xFF00D4AA).withValues(alpha: 0.2)
-                  : Colors.white.withValues(alpha: 0.05),
+                  ? AppColors.lightBlue.withOpacity(0.1)
+                  : AppColors.surfaceSecondary,
             ),
-            child: Icon(
-              Icons.verified_rounded,
-              color: value ? const Color(0xFF00D4AA) : Colors.white38,
+            child: PhosphorIcon(
+              PhosphorIconsFill.sealCheck,
+              color: value ? AppColors.lightBlue : AppColors.textTertiary,
               size: 20,
             ),
           ),
@@ -64,7 +55,9 @@ class KatilimToggle extends StatelessWidget {
                 Text(
                   'Katılım Endeksine Uygun',
                   style: GoogleFonts.inter(
-                    color: value ? const Color(0xFF00D4AA) : Colors.white70,
+                    color: value
+                        ? AppColors.lightBlue
+                        : AppColors.textPrimary,
                     fontWeight: FontWeight.w600,
                     fontSize: 14,
                   ),
@@ -75,7 +68,7 @@ class KatilimToggle extends StatelessWidget {
                       ? 'Sadece uygun olanlar gösteriliyor'
                       : 'Tüm halka arzlar gösteriliyor',
                   style: GoogleFonts.inter(
-                    color: Colors.white38,
+                    color: AppColors.textTertiary,
                     fontSize: 11,
                   ),
                 ),
@@ -87,10 +80,10 @@ class KatilimToggle extends StatelessWidget {
             child: Switch(
               value: value,
               onChanged: onChanged,
-              activeColor: const Color(0xFF00D4AA),
-              activeTrackColor: const Color(0xFF00D4AA).withValues(alpha: 0.3),
-              inactiveThumbColor: Colors.white54,
-              inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
+              activeColor: AppColors.lightBlue,
+              activeTrackColor: AppColors.lightBlue.withOpacity(0.3),
+              inactiveThumbColor: AppColors.textTertiary,
+              inactiveTrackColor: AppColors.border,
             ),
           ),
         ],

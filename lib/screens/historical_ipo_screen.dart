@@ -1,17 +1,21 @@
 import 'dart:async';
-import 'dart:math' show max;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../services/historical_ipo_service.dart';
 import '../services/realtime_price_service.dart';
 import '../services/ad_service.dart';
+import '../theme/app_colors.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'historical_ipo_detail_screen.dart';
 
 enum _Filter { hepsi, tavanlar, katilim }
-enum _HistSort { tarihYeni, tarihEski, getiriArtan, getiriAzalan, fiyatArtan, fiyatAzalan, isimAZ }
+enum _HistSort {
+  tarihYeni, tarihEski, getiriArtan, getiriAzalan,
+  fiyatArtan, fiyatAzalan, isimAZ
+}
 
 class HistoricalIpoScreen extends StatefulWidget {
   const HistoricalIpoScreen({super.key});
@@ -45,7 +49,6 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
   }
 
   Future<void> _init() async {
-    // 1. Cache'ten anında yükle
     final cached = HistoricalIpoService.loadFromCache();
     if (cached.isNotEmpty) {
       setState(() {
@@ -54,7 +57,6 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
       });
     }
 
-    // 2. GitHub'dan güncel static JSON çek (24h cache)
     final fresh = await HistoricalIpoService.loadAll();
     if (mounted && fresh.isNotEmpty) {
       setState(() {
@@ -65,10 +67,8 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
       setState(() => _isLoading = false);
     }
 
-    // 3. RTDB'den canlı fiyatları tek seferlik çek
     await _fetchPrices(forceRefresh: false);
 
-    // 5. 15 dakikada bir fiyatları otomatik yenile
     _priceRefreshTimer = Timer.periodic(
       const Duration(minutes: 15),
       (_) => _fetchPrices(forceRefresh: false),
@@ -90,7 +90,6 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
   }
 
   Future<void> _fullRefresh() async {
-    // Tüm cache'i sıfırla ve yeniden çek
     final metaBox = Hive.box('historical_ipos_meta');
     await metaBox.delete('static_fetched_at');
 
@@ -115,7 +114,6 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
         list = _ipos.where((i) => i.katilimEndeksi).toList();
         break;
     }
-    // Sıralama
     switch (_sort) {
       case _HistSort.tarihYeni:
         list.sort((a, b) => b.islemTarihi.compareTo(a.islemTarihi));
@@ -146,22 +144,17 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
   Widget build(BuildContext context) {
     super.build(context);
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF0A0E21), Color(0xFF0F1328)],
-        ),
-      ),
+      color: AppColors.background,
       child: SafeArea(
         child: Column(
           children: [
             _buildHeader(),
             _buildFilters(),
             if (_isLoading)
-              const Expanded(
+              Expanded(
                 child: Center(
-                  child: CircularProgressIndicator(color: Color(0xFF7C3AED)),
+                  child: CircularProgressIndicator(
+                      color: AppColors.deepBlue),
                 ),
               )
             else
@@ -185,13 +178,11 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF7C3AED), Color(0xFF4F46E5)],
-              ),
+              color: AppColors.deepBlue,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
-              Icons.analytics_rounded,
+            child: PhosphorIcon(
+              PhosphorIconsRegular.chartBar,
               color: Colors.white,
               size: 22,
             ),
@@ -204,35 +195,38 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
                 Text(
                   'Performans',
                   style: GoogleFonts.inter(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
                   '${_ipos.length} şirket · fiyat: $fetchInfo',
-                  style: GoogleFonts.inter(color: Colors.white38, fontSize: 11),
+                  style: GoogleFonts.inter(
+                      color: AppColors.textTertiary, fontSize: 11),
                 ),
               ],
             ),
           ),
           if (_fetchingPrices)
-            const Padding(
-              padding: EdgeInsets.only(right: 8),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
               child: SizedBox(
                 width: 16,
                 height: 16,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: Color(0xFF00D4AA),
+                  color: AppColors.deepBlue,
                 ),
               ),
             ),
           IconButton(
             onPressed: _fetchingPrices ? null : _fullRefresh,
-            icon: Icon(
-              Icons.refresh_rounded,
-              color: _fetchingPrices ? Colors.white24 : const Color(0xFF7C3AED),
+            icon: PhosphorIcon(
+              PhosphorIconsRegular.arrowsClockwise,
+              color: _fetchingPrices
+                  ? AppColors.textTertiary
+                  : AppColors.deepBlue,
             ),
           ),
         ],
@@ -262,44 +256,49 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          _buildChip(
-            'Tümü (${_ipos.length})',
-            Icons.list_rounded,
-            _Filter.hepsi,
-          ),
+          _buildChip('Tümü (${_ipos.length})',
+              PhosphorIconsRegular.listBullets, _Filter.hepsi),
           const SizedBox(width: 8),
           _buildChip(
             'Tavan Alan ($tavanCount)',
-            Icons.rocket_launch_rounded,
+            PhosphorIconsRegular.rocket,
             _Filter.tavanlar,
-            color: const Color(0xFF00D4AA),
+            color: AppColors.profit,
           ),
           const SizedBox(width: 8),
           _buildChip(
             'Katılım ($katilimCount)',
-            Icons.verified_rounded,
+            PhosphorIconsRegular.sealCheck,
             _Filter.katilim,
-            color: const Color(0xFF3B82F6),
+            color: AppColors.lightBlue,
           ),
           const SizedBox(width: 12),
           // Sıralama butonu
           GestureDetector(
             onTap: () => _showSortSheet(),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF12162B),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.4), width: 1),
+                border: Border.all(
+                    color: AppColors.deepBlue.withOpacity(0.3)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.sort_rounded, size: 13, color: Color(0xFF7C3AED)),
+                  PhosphorIcon(PhosphorIconsRegular.funnelSimple,
+                      size: 13, color: AppColors.deepBlue),
                   const SizedBox(width: 5),
-                  Text(sortLabel, style: GoogleFonts.inter(
-                    color: const Color(0xFF7C3AED), fontSize: 12, fontWeight: FontWeight.w600,
-                  )),
+                  Text(
+                    sortLabel,
+                    style: GoogleFonts.inter(
+                      color: AppColors.deepBlue,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -311,37 +310,41 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
 
   Widget _buildChip(
     String label,
-    IconData icon,
+    PhosphorFlatIconData icon,
     _Filter f, {
-    Color color = const Color(0xFF7C3AED),
+    Color color = const Color(0xFF1B2E4B),
   }) {
     final selected = _filter == f;
     return GestureDetector(
       onTap: () => setState(() => _filter = f),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: selected
-              ? color.withValues(alpha: 0.12)
-              : const Color(0xFF1A1F38),
+              ? color.withOpacity(0.08)
+              : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? color : const Color(0xFF2A2F4A),
-            width: selected ? 1.5 : 0.5,
+            color: selected ? color : AppColors.border,
+            width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: selected ? color : Colors.white38),
+            PhosphorIcon(icon,
+                size: 13,
+                color: selected ? color : AppColors.textTertiary),
             const SizedBox(width: 6),
             Text(
               label,
               style: GoogleFonts.inter(
-                color: selected ? color : Colors.white54,
+                color: selected ? color : AppColors.textSecondary,
                 fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                fontWeight:
+                    selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ],
@@ -353,7 +356,7 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
   void _showSortSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1A1F38),
+      backgroundColor: AppColors.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -361,40 +364,81 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Sıralama', style: GoogleFonts.inter(
-                color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700,
-              )),
-            ),
-            ..._HistSort.values.map((s) {
-              String text;
-              IconData icon;
-              switch (s) {
-                case _HistSort.tarihYeni: text = 'Tarih (Yeni → Eski)'; icon = Icons.calendar_month; break;
-                case _HistSort.tarihEski: text = 'Tarih (Eski → Yeni)'; icon = Icons.calendar_month; break;
-                case _HistSort.getiriArtan: text = 'Getiri (Düşük → Yüksek)'; icon = Icons.trending_up; break;
-                case _HistSort.getiriAzalan: text = 'Getiri (Yüksek → Düşük)'; icon = Icons.trending_down; break;
-                case _HistSort.fiyatArtan: text = 'Fiyat (Düşük → Yüksek)'; icon = Icons.price_change; break;
-                case _HistSort.fiyatAzalan: text = 'Fiyat (Yüksek → Düşük)'; icon = Icons.price_change; break;
-                case _HistSort.isimAZ: text = 'İsim (A → Z)'; icon = Icons.sort_by_alpha; break;
-              }
-              return ListTile(
-                leading: Icon(icon, color: _sort == s ? const Color(0xFF7C3AED) : Colors.white38, size: 20),
-                title: Text(text, style: GoogleFonts.inter(
-                  color: _sort == s ? const Color(0xFF7C3AED) : Colors.white70,
-                  fontSize: 14, fontWeight: _sort == s ? FontWeight.w700 : FontWeight.w400,
-                )),
-                trailing: _sort == s ? const Icon(Icons.check, color: Color(0xFF7C3AED), size: 18) : null,
-                onTap: () {
-                  setState(() => _sort = s);
-                  Navigator.pop(context);
-                },
-              );
-            }),
-            const SizedBox(height: 8),
-          ],
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Sıralama',
+                  style: GoogleFonts.inter(
+                    color: AppColors.textPrimary,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              ..._HistSort.values.map((s) {
+                String text;
+                PhosphorFlatIconData icon;
+                switch (s) {
+                  case _HistSort.tarihYeni:
+                    text = 'Tarih (Yeni → Eski)';
+                    icon = PhosphorIconsRegular.calendarBlank;
+                    break;
+                  case _HistSort.tarihEski:
+                    text = 'Tarih (Eski → Yeni)';
+                    icon = PhosphorIconsRegular.calendarBlank;
+                    break;
+                  case _HistSort.getiriArtan:
+                    text = 'Getiri (Düşük → Yüksek)';
+                    icon = PhosphorIconsRegular.trendUp;
+                    break;
+                  case _HistSort.getiriAzalan:
+                    text = 'Getiri (Yüksek → Düşük)';
+                    icon = PhosphorIconsRegular.trendDown;
+                    break;
+                  case _HistSort.fiyatArtan:
+                    text = 'Fiyat (Düşük → Yüksek)';
+                    icon = PhosphorIconsRegular.tag;
+                    break;
+                  case _HistSort.fiyatAzalan:
+                    text = 'Fiyat (Yüksek → Düşük)';
+                    icon = PhosphorIconsRegular.tag;
+                    break;
+                  case _HistSort.isimAZ:
+                    text = 'İsim (A → Z)';
+                    icon = PhosphorIconsRegular.sortAscending;
+                    break;
+                }
+                return ListTile(
+                  leading: PhosphorIcon(icon,
+                      color: _sort == s
+                          ? AppColors.deepBlue
+                          : AppColors.textTertiary,
+                      size: 20),
+                  title: Text(
+                    text,
+                    style: GoogleFonts.inter(
+                      color: _sort == s
+                          ? AppColors.deepBlue
+                          : AppColors.textSecondary,
+                      fontSize: 14,
+                      fontWeight: _sort == s
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                  ),
+                  trailing: _sort == s
+                      ? PhosphorIcon(PhosphorIconsRegular.check,
+                          color: AppColors.deepBlue, size: 18)
+                      : null,
+                  onTap: () {
+                    setState(() => _sort = s);
+                    Navigator.pop(context);
+                  },
+                );
+              }),
+              const SizedBox(height: 8),
+            ],
           ),
         ),
       ),
@@ -407,7 +451,7 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
       return Center(
         child: Text(
           'Bu filtrede sonuç yok',
-          style: GoogleFonts.inter(color: Colors.white38),
+          style: GoogleFonts.inter(color: AppColors.textTertiary),
         ),
       );
     }
@@ -416,7 +460,7 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
 
     return RefreshIndicator(
       onRefresh: _fullRefresh,
-      color: const Color(0xFF7C3AED),
+      color: AppColors.deepBlue,
       child: ListView.builder(
         padding: const EdgeInsets.only(top: 4, bottom: 90),
         itemCount: filtered.length + (hasAd ? 1 : 0),
@@ -431,7 +475,8 @@ class _HistoricalIpoScreenState extends State<HistoricalIpoScreen>
             onTap: () => Navigator.push(
               ctx,
               MaterialPageRoute(
-                builder: (_) => HistoricalIpoDetailScreen(ipo: filtered[idx]),
+                builder: (_) =>
+                    HistoricalIpoDetailScreen(ipo: filtered[idx]),
               ),
             ),
           );
@@ -451,10 +496,8 @@ class _IpoCard extends StatelessWidget {
 
   Color get _renk {
     final g = ipo.getiviYuzde;
-    if (g >= 50) return const Color(0xFF00D4AA);
-    if (g >= 10) return const Color(0xFF4CAF50);
-    if (g >= 0) return const Color(0xFF8BC34A);
-    return const Color(0xFFFF4757);
+    if (g >= 0) return AppColors.profit;
+    return AppColors.loss;
   }
 
   @override
@@ -468,14 +511,9 @@ class _IpoCard extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1F38),
+          color: AppColors.background,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: ipo.tavanMi
-                ? const Color(0xFF00D4AA).withValues(alpha: 0.5)
-                : renk.withValues(alpha: 0.1),
-            width: ipo.tavanMi ? 1.5 : 0.5,
-          ),
+          border: Border.all(color: AppColors.border),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -486,17 +524,15 @@ class _IpoCard extends StatelessWidget {
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
+                        horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: renk.withValues(alpha: 0.1),
+                      color: AppColors.deepBlue,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       ipo.sirketKodu,
                       style: GoogleFonts.inter(
-                        color: renk,
+                        color: Colors.white,
                         fontWeight: FontWeight.w800,
                         fontSize: 12,
                         letterSpacing: 0.5,
@@ -508,7 +544,7 @@ class _IpoCard extends StatelessWidget {
                     child: Text(
                       ipo.sirketAdi,
                       style: GoogleFonts.inter(
-                        color: Colors.white,
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
                       ),
@@ -518,13 +554,9 @@ class _IpoCard extends StatelessWidget {
                   if (ipo.tavanMi)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
+                          horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF00D4AA), Color(0xFF00B4D8)],
-                        ),
+                        color: AppColors.profit,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -537,11 +569,8 @@ class _IpoCard extends StatelessWidget {
                       ),
                     )
                   else if (ipo.katilimEndeksi)
-                    const Icon(
-                      Icons.verified,
-                      color: Color(0xFF3B82F6),
-                      size: 16,
-                    ),
+                    PhosphorIcon(PhosphorIconsRegular.sealCheck,
+                        color: AppColors.lightBlue, size: 16),
                 ],
               ),
 
@@ -559,7 +588,7 @@ class _IpoCard extends StatelessWidget {
                             ? '₺${ipo.guncelFiyat!.toStringAsFixed(2)}'
                             : '₺${ipo.arzFiyati.toStringAsFixed(2)}',
                         style: GoogleFonts.inter(
-                          color: Colors.white,
+                          color: AppColors.textPrimary,
                           fontSize: 26,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.5,
@@ -569,15 +598,13 @@ class _IpoCard extends StatelessWidget {
                       if (ipo.guncelFiyat != null)
                         Row(
                           children: [
-                            // 1. Arzdan Getiri (Total Return)
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: renk.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(4),
+                                color: renk.withOpacity(0.08),
+                                borderRadius:
+                                    BorderRadius.circular(4),
                               ),
                               child: Text(
                                 '${isPos ? '+' : ''}%${getiri.toStringAsFixed(2)}',
@@ -592,26 +619,31 @@ class _IpoCard extends StatelessWidget {
                             Text(
                               'toplam',
                               style: GoogleFonts.inter(
-                                color: Colors.white38,
+                                color: AppColors.textTertiary,
                                 fontSize: 9,
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // 2. Günlük Getiri (Daily Return)
                             if (ipo.sparkline.length >= 2) ...[
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
+                                    horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: (ipo.gunlukGetiriYuzde >= 0 ? const Color(0xFF00D4AA) : const Color(0xFFFF4757)).withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(4),
+                                  color: (ipo.gunlukGetiriYuzde >=
+                                              0
+                                          ? AppColors.profit
+                                          : AppColors.loss)
+                                      .withOpacity(0.08),
+                                  borderRadius:
+                                      BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   '${ipo.gunlukGetiriYuzde >= 0 ? '+' : ''}%${ipo.gunlukGetiriYuzde.toStringAsFixed(2)}',
                                   style: GoogleFonts.inter(
-                                    color: ipo.gunlukGetiriYuzde >= 0 ? const Color(0xFF00D4AA) : const Color(0xFFFF4757),
+                                    color:
+                                        ipo.gunlukGetiriYuzde >= 0
+                                            ? AppColors.profit
+                                            : AppColors.loss,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -621,7 +653,7 @@ class _IpoCard extends StatelessWidget {
                               Text(
                                 'bugün',
                                 style: GoogleFonts.inter(
-                                  color: Colors.white38,
+                                  color: AppColors.textTertiary,
                                   fontSize: 9,
                                 ),
                               ),
@@ -632,7 +664,7 @@ class _IpoCard extends StatelessWidget {
                         Text(
                           'Henüz veri yok',
                           style: GoogleFonts.inter(
-                            color: Colors.white38,
+                            color: AppColors.textTertiary,
                             fontSize: 11,
                           ),
                         ),
@@ -646,7 +678,7 @@ class _IpoCard extends StatelessWidget {
                         Text(
                           'Arz Fiyatı',
                           style: GoogleFonts.inter(
-                            color: Colors.white38,
+                            color: AppColors.textTertiary,
                             fontSize: 10,
                           ),
                         ),
@@ -654,7 +686,7 @@ class _IpoCard extends StatelessWidget {
                         Text(
                           '₺${ipo.arzFiyati.toStringAsFixed(2)}',
                           style: GoogleFonts.inter(
-                            color: Colors.white54,
+                            color: AppColors.textSecondary,
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                           ),
@@ -666,7 +698,7 @@ class _IpoCard extends StatelessWidget {
 
               const SizedBox(height: 20),
 
-              // GRAFİK (Tam Boy)
+              // GRAFİK
               SizedBox(
                 height: 70,
                 width: double.infinity,
@@ -675,16 +707,13 @@ class _IpoCard extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
-                              Icons.schedule_rounded,
-                              color: Color(0xFFFFBE0B),
-                              size: 24,
-                            ),
+                            PhosphorIcon(PhosphorIconsRegular.clock,
+                                color: AppColors.deepBlue, size: 24),
                             const SizedBox(height: 4),
                             Text(
                               'Henüz işlemlere başlamadı',
                               style: GoogleFonts.inter(
-                                color: const Color(0xFFFFBE0B),
+                                color: AppColors.deepBlue,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -693,54 +722,58 @@ class _IpoCard extends StatelessWidget {
                         ),
                       )
                     : ipo.sparkline.length >= 3
-                    ? _Sparkline(
-                        prices: ipo.sparkline,
-                        color: renk,
-                        sparklineDates: ipo.sparklineDates,
-                      )
-                    : Center(
-                        child: ipo.staticFetched == true
-                            ? Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.show_chart_rounded,
-                                    color: Colors.white12,
-                                    size: 28,
+                        ? _Sparkline(
+                            prices: ipo.sparkline,
+                            color: renk,
+                            sparklineDates: ipo.sparklineDates,
+                          )
+                        : Center(
+                            child: ipo.staticFetched == true
+                                ? Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: [
+                                      PhosphorIcon(
+                                          PhosphorIconsRegular
+                                              .chartLineUp,
+                                          color: AppColors.border,
+                                          size: 28),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Grafik verisi yok',
+                                        style: GoogleFonts.inter(
+                                          color:
+                                              AppColors.textTertiary,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : Column(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: [
+                                      PhosphorIcon(
+                                          PhosphorIconsRegular
+                                              .hourglassMedium,
+                                          color: AppColors.border,
+                                          size: 24),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Henüz işleme açılmadı',
+                                        style: GoogleFonts.inter(
+                                          color:
+                                              AppColors.textTertiary,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Grafik verisi yok',
-                                    style: GoogleFonts.inter(
-                                      color: Colors.white24,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.hourglass_empty_rounded,
-                                    color: Colors.white12,
-                                    size: 24,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Henüz işleme açılmadı',
-                                    style: GoogleFonts.inter(
-                                      color: Colors.white24,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
+                          ),
               ),
 
               const SizedBox(height: 16),
-              const Divider(color: Color(0xFF2A2F4A), height: 1),
+              Divider(color: AppColors.border, height: 1),
               const SizedBox(height: 12),
 
               // Alt: istatistikler
@@ -750,23 +783,24 @@ class _IpoCard extends StatelessWidget {
                   _stat(
                     'Arz Fiyatı',
                     '₺${ipo.arzFiyati.toStringAsFixed(2)}',
-                    Icons.monetization_on_outlined,
+                    PhosphorIconsRegular.tag,
                   ),
-                  _stat('Toplam', _fmt(ipo.toplamLot), Icons.bar_chart_rounded),
+                  _stat('Toplam', _fmt(ipo.toplamLot),
+                      PhosphorIconsRegular.chartBar),
                   _stat(
                     'Tavan',
                     ipo.tavanGunSayisi != null
                         ? '${ipo.tavanGunSayisi} gün'
                         : '—',
-                    Icons.trending_up_rounded,
+                    PhosphorIconsRegular.trendUp,
                     color: (ipo.tavanGunSayisi ?? 0) > 0
-                        ? const Color(0xFF00D4AA)
+                        ? AppColors.profit
                         : null,
                   ),
                   _stat(
                     'İlk İşlem',
                     _date(ipo.islemTarihi),
-                    Icons.calendar_today_rounded,
+                    PhosphorIconsRegular.calendarBlank,
                   ),
                 ],
               ),
@@ -777,22 +811,25 @@ class _IpoCard extends StatelessWidget {
     );
   }
 
-  Widget _stat(String label, String value, IconData icon, {Color? color}) {
+  Widget _stat(String label, String value, PhosphorFlatIconData icon,
+      {Color? color}) {
     return Column(
       children: [
-        Icon(icon, size: 12, color: color ?? Colors.white24),
+        PhosphorIcon(icon,
+            size: 12, color: color ?? AppColors.textTertiary),
         const SizedBox(height: 2),
         Text(
           value,
           style: GoogleFonts.inter(
-            color: color ?? Colors.white70,
+            color: color ?? AppColors.textSecondary,
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
         ),
         Text(
           label,
-          style: GoogleFonts.inter(color: Colors.white24, fontSize: 9),
+          style: GoogleFonts.inter(
+              color: AppColors.textTertiary, fontSize: 9),
         ),
       ],
     );
@@ -852,14 +889,7 @@ class _Sparkline extends StatelessWidget {
             dotData: const FlDotData(show: false),
             belowBarData: BarAreaData(
               show: true,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  color.withValues(alpha: 0.25),
-                  color.withValues(alpha: 0.0),
-                ],
-              ),
+              color: color.withOpacity(0.1),
             ),
           ),
         ],
@@ -867,21 +897,20 @@ class _Sparkline extends StatelessWidget {
           enabled: true,
           handleBuiltInTouches: true,
           touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => const Color(0xFF1A1F38),
-            tooltipBorder: BorderSide(color: color.withValues(alpha: 0.3)),
+            getTooltipColor: (_) => AppColors.deepBlue,
+            tooltipBorder:
+                BorderSide(color: color.withOpacity(0.3)),
             tooltipRoundedRadius: 8,
             tooltipPadding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 6,
-            ),
+                horizontal: 10, vertical: 6),
             getTooltipItems: (touchedSpots) {
               return touchedSpots.map((spot) {
                 final idx = spot.x.toInt();
                 String dateStr;
                 if (idx < sparklineDates.length) {
-                  // Gerçek tarih mevcut
                   try {
-                    final dt = DateTime.parse(sparklineDates[idx]);
+                    final dt =
+                        DateTime.parse(sparklineDates[idx]);
                     dateStr =
                         '${dt.day.toString().padLeft(2, '0')}.${dt.month.toString().padLeft(2, '0')}.${dt.year}';
                   } catch (_) {
@@ -904,10 +933,14 @@ class _Sparkline extends StatelessWidget {
           getTouchedSpotIndicator: (barData, spotIndexes) {
             return spotIndexes.map((i) {
               return TouchedSpotIndicatorData(
-                FlLine(color: color.withValues(alpha: 0.4), strokeWidth: 1),
+                FlLine(
+                    color: color.withOpacity(0.4),
+                    strokeWidth: 1),
                 FlDotData(
                   show: true,
-                  getDotPainter: (spot, pct, bar, idx) => FlDotCirclePainter(
+                  getDotPainter:
+                      (spot, pct, bar, idx) =>
+                          FlDotCirclePainter(
                     radius: 4,
                     color: color,
                     strokeWidth: 2,
